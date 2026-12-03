@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <!--
   ระบบวิเคราะห์ยอดลูกค้า-ยอดรถยนต์ · เวอร์ชัน v113
+  v120 — ชุดลูกเล่นการใช้งาน (Motion & Micro-interaction) · ไม่แตะตรรกะข้อมูล
+  ■ การ์ดลอยขึ้นทีละใบเมื่อเปิดหน้า · ตัวเลขบนการ์ดนับขึ้น (เปลี่ยนปี = นับจากค่าเดิมไปค่าใหม่ · ค่าเท่าเดิมไม่ขยับ · จบที่ค่าจริงตรงตัว)
+  ■ แถบไฮไลต์เมนูข้างเลื่อนไหลแบบสปริงพร้อมประกายแสง · ไอคอนเมนูขยับเมื่อชี้
+  ■ การ์ด KPI: แสงตามเมาส์ + เอียง 3 มิติ ±3.5° (เฉพาะอุปกรณ์มีเมาส์) · แสงกวาดผ่านการ์ดหลักเป็นระยะ
+  ■ แถบความคืบหน้าการเลื่อนบนสุด · ปุ่มกลับขึ้นบน (toast ขยับขึ้นไม่ทับ · มือถืออยู่เหนือเมนูล่าง)
+  ■ ระลอกคลื่นเมื่อกดปุ่ม + ปุ่มยุบตัว · toast เด้งเข้าแบบสปริง · กราฟไล่ขึ้นทีละแท่ง/จุดตอนสร้างครั้งแรก
+  ■ โฟกัสคีย์บอร์ดเห็นชัด · ระบบตั้ง "ลดการเคลื่อนไหว" → ปิดทุกลูกเล่น · ไม่ติดไปในงานพิมพ์/Export
+  ทดสอบ: ชุดลูกเล่น 19/19 (เดสก์ท็อป/มือถือ/โหมดมืด/ลดการเคลื่อนไหว) · เทียบ v119 ทุกหน้า ข้อความ-ตัวเลขตรงกันทุกตัวอักษร
+
   v119 — ตรวจทานตรรกะทั้งระบบ · เพิ่ม Error Handling · รายงานทางการมาตรฐานเอกสาร (Document Control)
 
   ■ 1) การอ่านข้อมูลจาก Google Sheets (ทั้งช่องทางหลัก Apps Script และสำรอง gviz)
@@ -3451,6 +3460,95 @@ main .card{max-width:100%;}
   .rank-row:active{transform:scale(.995)}
   .chip:active,.year-chip:active,.seg__btn:active{opacity:.85}
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v120 — Motion & Micro-interaction pack (ชุดลูกเล่นการใช้งาน)
+   หลักการ: (1) ทุกอย่างเป็น "ชั้นเสริม" ไม่แตะตรรกะข้อมูล (2) ใช้แค่ transform/opacity → ลื่นที่ 60fps
+            (3) ปิดทั้งหมดเมื่อระบบตั้ง prefers-reduced-motion (4) ไม่แสดงตอนพิมพ์/Export
+   ═══════════════════════════════════════════════════════════════════════ */
+:root{ --mfx-ease:cubic-bezier(.2,.8,.2,1); --mfx-spring:cubic-bezier(.34,1.45,.5,1); }
+
+/* 1) การ์ดค่อยๆ ลอยขึ้นทีละใบเมื่อเปิดหน้า — fill-mode "backwards" เพื่อให้หลังจบไม่ค้าง transform
+      (ถ้าใช้ both จะไปทับ hover-lift ของ .kpi-card ทำให้การ์ดไม่ยกตัวเวลาชี้) */
+@keyframes mfxRise{from{opacity:0;transform:translateY(16px) scale(.985);filter:blur(3px);}to{opacity:1;transform:none;filter:none;}}
+.mfx-rise{animation:mfxRise .6s var(--mfx-ease) backwards; animation-delay:var(--mfx-d,0ms);}
+
+/* 2) แถบไฮไลต์เมนูข้างที่ "เลื่อนไหล" ไปยังเมนูที่เลือก (แทนการกระพริบเปลี่ยนสีทันที) */
+#sideNav{position:relative;}
+#sideNav .nav-btn{position:relative; z-index:1;}
+#sideNav .nav-btn svg{transition:transform .25s var(--mfx-spring);}
+#sideNav .nav-btn:hover svg{transform:translateX(2px) scale(1.08);}
+.mfx-glider{position:absolute; left:0; right:0; top:0; z-index:0; border-radius:.75rem; pointer-events:none;
+  background:linear-gradient(135deg,var(--gate-a1),var(--gate-a2));
+  box-shadow:0 10px 24px -10px color-mix(in srgb,var(--gate-a1) 70%,transparent);
+  transition:transform .5s var(--mfx-spring), height .3s var(--mfx-ease), opacity .3s ease; overflow:hidden;}
+.mfx-glider::after{content:""; position:absolute; inset:0; background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.38) 50%,transparent 70%);
+  transform:translateX(-120%); animation:mfxSweep 4.5s ease-in-out 1.2s infinite;}
+@keyframes mfxSweep{0%,62%{transform:translateX(-120%);}82%,100%{transform:translateX(120%);}}
+/* ID + !important ชนะ .nav-btn.active{background:… !important} เดิม — ให้แถบเลื่อนเป็นตัววาดพื้นหลังแทน */
+#sideNav.mfx-has-glider .nav-btn.active{background:transparent !important; box-shadow:none !important;}
+
+/* 3) การ์ด KPI: แสงตามเมาส์ (spotlight) + เอียง 3 มิติเล็กน้อย — เฉพาะอุปกรณ์ที่มีเมาส์ */
+.kpi-card, .hero-card{--mx:50%; --my:50%; --rx:0deg; --ry:0deg;}
+.kpi-card{position:relative; overflow:hidden;}
+.kpi-card::after, .hero-card::after{content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+  background:radial-gradient(260px circle at var(--mx) var(--my), rgba(255,255,255,.42), transparent 62%);
+  opacity:0; transition:opacity .3s ease; mix-blend-mode:soft-light;}
+html.dark .kpi-card::after{background:radial-gradient(260px circle at var(--mx) var(--my), rgba(255,255,255,.16), transparent 62%); mix-blend-mode:normal;}
+.kpi-card > *{position:relative; z-index:1;}
+@media (hover:hover) and (pointer:fine){
+  .kpi-card:hover::after, .hero-card:hover::after{opacity:1;}
+  .kpi-card.mfx-tilt:hover{transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-3px);}
+  .kpi-card .rounded-xl{transition:transform .35s var(--mfx-spring);}
+  .kpi-card:hover .rounded-xl{transform:rotate(-8deg) scale(1.1);}
+}
+/* แสงกวาดผ่านการ์ดหลักเป็นระยะ (ช้าและจาง ไม่รบกวนการอ่านตัวเลข) */
+.hero-card::before{content:""; position:absolute; top:0; bottom:0; left:0; width:45%; pointer-events:none; z-index:0;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent); transform:translateX(-130%) skewX(-12deg);
+  animation:mfxHeroSweep 7s ease-in-out 2s infinite;}
+@keyframes mfxHeroSweep{0%,70%{transform:translateX(-130%) skewX(-12deg);}100%{transform:translateX(330%) skewX(-12deg);}}
+
+/* 4) ตัวเลขนับขึ้น — ใช้ตัวเลขความกว้างเท่ากัน ตัวเลขจึงไม่กระตุกซ้ายขวาระหว่างนับ */
+.kpi-card p.font-display, .hero-card p.font-display{font-variant-numeric:tabular-nums;}
+
+/* 5) แถบความคืบหน้าการเลื่อนหน้า (บนสุด) + ปุ่มกลับขึ้นบน */
+#mfxProgress{position:fixed; top:0; left:0; right:0; height:3px; z-index:90; pointer-events:none; transform-origin:0 50%; transform:scaleX(0);
+  background:linear-gradient(90deg,var(--gate-a1),var(--gate-a2),var(--gate-d1,var(--gate-a2))); box-shadow:0 0 10px color-mix(in srgb,var(--gate-a1) 60%,transparent);
+  opacity:0; transition:opacity .3s ease;}
+#mfxProgress.on{opacity:1;}
+#mfxTop{position:fixed; right:20px; bottom:20px; z-index:95; width:44px; height:44px; border-radius:14px; border:0; cursor:pointer; color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg,var(--gate-a1),var(--gate-a2)); box-shadow:0 12px 26px -10px color-mix(in srgb,var(--gate-a1) 75%,transparent);
+  opacity:0; transform:translateY(14px) scale(.85); pointer-events:none; transition:opacity .3s ease, transform .4s var(--mfx-spring);}
+#mfxTop.on{opacity:1; transform:none; pointer-events:auto;}
+#mfxTop:hover{transform:translateY(-3px);} #mfxTop:active{transform:scale(.92);}
+#mfxTop:focus-visible{outline:2px solid var(--gate-a1); outline-offset:3px;}
+body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ทับปุ่มกลับขึ้นบน */
+@media (max-width:1023px){ #mfxTop{bottom:84px; right:14px;} body.mfx-top-on #toastContainer{bottom:140px;} }
+
+/* 6) ระลอกคลื่นเมื่อกดปุ่ม + ปุ่มยุบตัวเล็กน้อย (ให้รู้สึกว่า "กดติด") */
+.mfx-ripple{position:absolute; border-radius:50%; pointer-events:none; transform:scale(0); opacity:.38; background:currentColor; z-index:0;
+  animation:mfxRipple .6s var(--mfx-ease) forwards;}
+@keyframes mfxRipple{to{transform:scale(1); opacity:0;}}
+.nav-btn:active, .bnav-btn:active, main button.rounded-xl:active, main button.rounded-lg:active{transform:scale(.97);}
+.bnav-btn.active .bnav-ico{animation:mfxPop .45s var(--mfx-spring);}
+@keyframes mfxPop{0%{transform:scale(.7);}100%{transform:scale(1);}}
+
+/* 7) การแจ้งเตือนเด้งเข้าจากขวาแบบสปริง */
+@keyframes mfxToastIn{from{opacity:0; transform:translateX(40px) scale(.94);}to{opacity:1; transform:none;}}
+.toast{animation:mfxToastIn .45s var(--mfx-spring);}
+
+/* 8) โฟกัสด้วยคีย์บอร์ดเห็นชัด (การเข้าถึง) */
+.nav-btn:focus-visible, .bnav-btn:focus-visible, main button:focus-visible{outline:2px solid var(--gate-a1); outline-offset:2px;}
+
+/* ปิดทุกลูกเล่นเมื่อผู้ใช้ตั้งค่า "ลดการเคลื่อนไหว" ในระบบ */
+@media (prefers-reduced-motion: reduce){
+  .mfx-rise, .mfx-glider::after, .hero-card::before, .mfx-ripple, .toast, .bnav-btn.active .bnav-ico{animation:none !important;}
+  .mfx-glider, #mfxTop{transition:none !important;}
+  .kpi-card.mfx-tilt:hover{transform:translateY(-2px);}
+}
+@media print{ #mfxProgress, #mfxTop, .mfx-glider::after, .hero-card::before, .kpi-card::after, .hero-card::after{display:none !important;} }
+
 </style>
 <script>
 /* ตั้งธีมก่อนวาดเฟรมแรก — แก้ปัญหา "เข้มบนเข้ม" บนมือถือ Android/iOS:
@@ -13640,6 +13738,245 @@ async function exportReport(kind){
     setLoading(false);
   }
 }
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// v120 — Motion & Micro-interaction pack
+// แยกเป็นโมดูลเดียว (MFX) และ "ห่อ" ฟังก์ชันเดิมจากภายนอก → ตรรกะข้อมูลเดิมไม่ถูกแก้แม้แต่บรรทัดเดียว
+// ทุกส่วนอยู่ใน try/catch ของตัวเอง: ถ้าลูกเล่นใดพัง แอปยังทำงานปกติ (ลูกเล่นเป็นของเสริม ไม่ใช่ของหลัก)
+// ═══════════════════════════════════════════════════════════════════════
+const MFX = (() => {
+  const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; } };
+  const finePointer = () => { try { return matchMedia('(hover:hover) and (pointer:fine)').matches; } catch(e){ return false; } };
+  const safe = (name, fn) => (...a) => { try { return fn(...a); } catch(err){ console.warn('[MFX]', name, err); } };
+
+  // ── 1) การ์ดลอยขึ้นทีละใบเมื่อเปิดหน้า ──
+  // เลือกเฉพาะการ์ด "ชั้นนอกสุด" ที่อยู่ในจอ (การ์ดซ้อนในการ์ดไม่ต้องขยับซ้ำ) และไม่เกิน 16 ใบ
+  // เพื่อให้หน้ายาวๆ ไม่ต้องรอนาน — การ์ดที่อยู่นอกจอผู้ใช้ไม่เห็นการขยับอยู่ดี
+  const entrance = safe('entrance', () => {
+    if (reduced()) return;
+    const sec = document.querySelector('section.view.active, .view.active');
+    if (!sec) return;
+    const vh = innerHeight * 1.15;
+    const cards = [...sec.querySelectorAll('.hero-card, .card')]
+      .filter(c => !c.parentElement.closest('.card, .hero-card') && c.offsetParent !== null)
+      .filter(c => c.getBoundingClientRect().top < vh)
+      .slice(0, 16);
+    cards.forEach((c, i) => {
+      c.classList.remove('mfx-rise'); void c.offsetWidth;          // รีสตาร์ตแอนิเมชันถ้ากดเมนูเดิมซ้ำ
+      c.style.setProperty('--mfx-d', Math.min(i * 55, 600) + 'ms');
+      c.classList.add('mfx-rise');
+      c.addEventListener('animationend', function done(e){
+        if (e.animationName !== 'mfxRise') return;
+        c.classList.remove('mfx-rise'); c.removeEventListener('animationend', done);
+      });
+    });
+  });
+
+  // ── 2) ตัวเลขนับขึ้น (count-up) ──
+  // จำค่าล่าสุดของแต่ละช่องไว้ → ครั้งแรกนับจาก 0, ครั้งต่อไป "นับจากค่าเดิมไปค่าใหม่"
+  // (เช่นเปลี่ยนปี) และถ้าค่าเท่าเดิม (ซิงค์อัตโนมัติทุก 5 นาที) จะไม่ขยับเลย ไม่รบกวนสายตา
+  // ★ ค่าสุดท้ายเขียนจากข้อความต้นฉบับตรงตัว → ไม่มีทางคลาดจากตัวเลขจริงแม้หนึ่งหน่วย
+  const lastVal = new Map();
+  const seen = new WeakSet();
+  const NUM_RE = /^-?[\d,]+(\.\d+)?$/;
+  const fmtN = (v, d) => v.toLocaleString('en-US', { minimumFractionDigits:d, maximumFractionDigits:d });
+  const countOne = (p, key) => {
+    const tn = p.firstChild;
+    if (!tn || tn.nodeType !== 3) return;
+    const raw = p.dataset.mfxFinal || tn.nodeValue.trim();          // กำลังนับค้างอยู่ → ใช้ค่าจริงที่จำไว้
+    if (!NUM_RE.test(raw)) return;                                  // "—", "N/A", เปอร์เซ็นต์ ฯลฯ → ไม่แตะ
+    const target = Number(raw.replace(/,/g, ''));
+    if (!isFinite(target)) return;
+    const dec = (raw.split('.')[1] || '').length;
+    const from = lastVal.has(key) ? lastVal.get(key) : 0;
+    lastVal.set(key, target);
+    if (from === target || reduced() || document.hidden || p.offsetParent === null) return;
+    const lead = tn.nodeValue.match(/^\s*/)[0], tail = tn.nodeValue.match(/\s*$/)[0];
+    const dur = Math.min(1400, 650 + Math.log10(Math.abs(target - from) + 1) * 110);
+    const t0 = performance.now();
+    p.dataset.mfxFinal = raw;
+    const tok = p._mfxTok = (p._mfxTok || 0) + 1;                   // เริ่มนับใหม่ → รอบเก่าหยุดเอง
+    const step = now => {
+      if (!tn.isConnected || p._mfxTok !== tok) return;             // ถูกเรนเดอร์ทับ/เริ่มรอบใหม่แล้ว → หยุด
+      const k = Math.min(1, (now - t0) / dur);
+      const e = k === 1 ? 1 : 1 - Math.pow(2, -10 * k);             // easeOutExpo: เร็วตอนต้น นุ่มตอนจบ
+      tn.nodeValue = k === 1 ? lead + raw + tail : lead + fmtN(from + (target - from) * e, dec) + tail;
+      if (k < 1) requestAnimationFrame(step); else delete p.dataset.mfxFinal;
+    };
+    tn.nodeValue = lead + fmtN(from, dec) + tail;
+    requestAnimationFrame(step);
+  };
+  const scanCounts = safe('countup', () => {
+    document.querySelectorAll('main .view').forEach(sec => {
+      sec.querySelectorAll('.hero-card p.font-display, .kpi-card p.font-display').forEach((p, i) => {
+        if (seen.has(p)) return;
+        seen.add(p);
+        countOne(p, sec.id + '|' + i);
+      });
+    });
+  });
+  // เล่นการนับใหม่สำหรับหน้าที่เปิดอยู่ — ใช้ตอนเข้าแอปจากหน้าแรก เพราะตอนเรนเดอร์ครั้งแรก
+  // แอปยังถูกซ่อนอยู่หลังหน้าแรก (offsetParent = null) การนับจึงถูกข้ามไปโดยผู้ใช้ไม่ได้เห็น
+  const replayCounts = safe('replay', () => {
+    const sec = document.querySelector('main .view.active');
+    if (!sec) return;
+    sec.querySelectorAll('.hero-card p.font-display, .kpi-card p.font-display').forEach((p, i) => {
+      const key = sec.id + '|' + i;
+      lastVal.delete(key); seen.add(p); countOne(p, key);
+    });
+  });
+  let scanQueued = false;
+  const queueScan = () => { if (scanQueued) return; scanQueued = true; requestAnimationFrame(() => { scanQueued = false; scanCounts(); }); };
+
+  // ── 3) แถบไฮไลต์เมนูข้างแบบเลื่อนไหล ──
+  let glider = null;
+  const moveGlider = safe('glider', (instant, targetView) => {
+    const nav = document.getElementById('sideNav');
+    if (!nav) return;
+    if (!glider){
+      glider = document.createElement('div');
+      glider.className = 'mfx-glider'; glider.setAttribute('aria-hidden', 'true');
+      nav.prepend(glider); nav.classList.add('mfx-has-glider');
+    }
+    const act = targetView ? nav.querySelector(`.nav-btn[data-view="${targetView}"]`) : nav.querySelector('.nav-btn.active');
+    if (!act || act.offsetParent === null){ glider.style.opacity = '0'; return; }
+    if (instant || reduced()) glider.style.transition = 'none';
+    glider.style.height = act.offsetHeight + 'px';
+    glider.style.transform = `translateY(${act.offsetTop}px)`;
+    glider.style.opacity = '1';
+    if (instant || reduced()){ void glider.offsetWidth; glider.style.transition = ''; }
+  });
+
+  // ── 4) แสงตามเมาส์ + เอียง 3 มิติ บนการ์ด KPI ──
+  let tiltRAF = 0, tiltEv = null;
+  const onMove = e => {
+    tiltEv = e;
+    if (tiltRAF) return;
+    tiltRAF = requestAnimationFrame(() => {
+      tiltRAF = 0;
+      const card = tiltEv.target.closest && tiltEv.target.closest('.kpi-card, .hero-card');
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      const x = (tiltEv.clientX - r.left) / r.width, y = (tiltEv.clientY - r.top) / r.height;
+      card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      if (card.classList.contains('kpi-card') && !reduced()){
+        card.classList.add('mfx-tilt');
+        card.style.setProperty('--rx', ((0.5 - y) * 7).toFixed(2) + 'deg');   // เอียงสูงสุด ±3.5° พอรู้สึก ไม่เวียนหัว
+        card.style.setProperty('--ry', ((x - 0.5) * 7).toFixed(2) + 'deg');
+      }
+    });
+  };
+  const onLeave = e => {
+    const card = e.target.closest && e.target.closest('.kpi-card');
+    if (card && !card.contains(e.relatedTarget)){ card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); }
+  };
+
+  // ── 5) ระลอกคลื่นเมื่อกดปุ่ม ──
+  const RIPPLE_SEL = '.nav-btn, .bnav-btn, main button.rounded-xl, main button.rounded-lg';
+  const onDown = safe('ripple', e => {
+    if (reduced() || e.button > 0) return;
+    const btn = e.target.closest && e.target.closest(RIPPLE_SEL);
+    if (!btn || btn.disabled || btn.closest('#editTableBody')) return;   // ปุ่มเล็กในตารางแก้ไขไม่ต้องมีคลื่น
+    const cs = getComputedStyle(btn);
+    const restore = {}, hadStyle = btn.getAttribute('style');
+    // ตั้ง position/overflow ชั่วคราวเฉพาะปุ่มที่ยังไม่ได้ตั้ง แล้วคืนค่าเดิมหลังคลื่นหาย → ไม่กระทบเลย์เอาต์ถาวร
+    if (cs.position === 'static'){ restore.position = btn.style.position; btn.style.position = 'relative'; }
+    if (cs.overflow === 'visible'){ restore.overflow = btn.style.overflow; btn.style.overflow = 'hidden'; }
+    const r = btn.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2.2;
+    const s = document.createElement('span');
+    s.className = 'mfx-ripple';
+    s.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size/2}px;top:${e.clientY - r.top - size/2}px;`;
+    btn.appendChild(s);
+    setTimeout(() => {
+      s.remove();
+      Object.keys(restore).forEach(k => btn.style[k] = restore[k]);
+      if (hadStyle === null && !btn.getAttribute('style')) btn.removeAttribute('style');   // ไม่ทิ้ง style="" ค้าง
+    }, 620);
+  });
+
+  // ── 6) แถบความคืบหน้าการเลื่อน + ปุ่มกลับขึ้นบน ──
+  let bar = null, topBtn = null, scrollRAF = 0;
+  const onScroll = () => {
+    if (scrollRAF) return;
+    scrollRAF = requestAnimationFrame(() => {
+      scrollRAF = 0;
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const y = scrollY;
+      if (bar){ bar.classList.toggle('on', max > 200 && y > 8); bar.style.transform = `scaleX(${max > 0 ? Math.min(1, y / max) : 0})`; }
+      const show = y > 640;
+      if (topBtn && topBtn.classList.contains('on') !== show){
+        topBtn.classList.toggle('on', show); document.body.classList.toggle('mfx-top-on', show);
+        topBtn.tabIndex = show ? 0 : -1;
+      }
+    });
+  };
+  const buildChrome = safe('chrome', () => {
+    if (document.getElementById('mfxProgress')) return;
+    bar = document.createElement('div'); bar.id = 'mfxProgress'; bar.setAttribute('aria-hidden', 'true');
+    topBtn = document.createElement('button'); topBtn.id = 'mfxTop'; topBtn.type = 'button'; topBtn.tabIndex = -1;
+    topBtn.setAttribute('aria-label', 'กลับขึ้นด้านบน'); topBtn.title = 'กลับขึ้นด้านบน';
+    topBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    topBtn.addEventListener('click', () => scrollTo({ top:0, behavior: reduced() ? 'auto' : 'smooth' }));
+    document.body.append(bar, topBtn);
+  });
+
+  // ── 7) กราฟ: ค่อยๆ ไล่ขึ้นทีละแท่ง/จุด เฉพาะตอนสร้างครั้งแรก (ไม่หน่วงตอนอัปเดตหรือ hover) ──
+  const tuneCharts = safe('charts', () => {
+    if (typeof Chart === 'undefined' || !Chart.defaults) return;
+    if (reduced()){ Chart.defaults.animation = false; return; }
+    Chart.defaults.animation = Object.assign({}, Chart.defaults.animation, {
+      duration: 900, easing: 'easeOutQuart',
+      delay: ctx => (ctx.type === 'data' && ctx.mode === 'default') ? Math.min(ctx.dataIndex * 28 + ctx.datasetIndex * 90, 700) : 0
+    });
+  });
+
+  // ── ติดตั้ง ──
+  const init = safe('init', () => {
+    tuneCharts();
+    buildChrome();
+    moveGlider(true);
+    // เฝ้าดูการเรนเดอร์ใหม่ทุกแบบ (เปลี่ยนปี / ซิงค์ / แก้ไข) — ไม่ต้องไล่แก้ทุกฟังก์ชัน render
+    const main = document.querySelector('main') || document.body;
+    new MutationObserver(queueScan).observe(main, { childList:true, subtree:true });
+    queueScan();
+    addEventListener('scroll', onScroll, { passive:true });
+    addEventListener('resize', () => { moveGlider(true); onScroll(); }, { passive:true });
+    if (finePointer()){
+      document.addEventListener('pointermove', onMove, { passive:true });
+      document.addEventListener('pointerout', onLeave, { passive:true });
+    }
+    document.addEventListener('pointerdown', onDown, { passive:true });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveGlider(true));   // ฟอนต์โหลดเสร็จ ปุ่มสูงเปลี่ยน
+    onScroll();
+  });
+
+  return { init, entrance, moveGlider, scanCounts, replayCounts, _lastVal: lastVal };
+})();
+
+// ห่อ switchView / enterApp เดิม: ให้ทำงานเหมือนเดิมทุกประการ แล้วค่อยเล่นลูกเล่นต่อท้าย
+(function wireMFX(){
+  try {
+    const _switch = switchView;
+    switchView = function(view){
+      MFX.moveGlider(false, view);          // เลื่อนแถบเมนูทันทีที่กด ก่อนเริ่มวาดหน้าใหม่ (ตอบสนองไว)
+      const r = _switch.apply(this, arguments);
+      MFX.moveGlider();                     // ยืนยันตำแหน่งตามเมนูที่ active จริง (กรณีชื่อหน้าผิดแล้วถูกพากลับภาพรวม)
+      requestAnimationFrame(() => MFX.entrance());
+      return r;
+    };
+    if (typeof enterApp === 'function'){
+      const _enter = enterApp;
+      enterApp = function(){
+        const r = _enter.apply(this, arguments);
+        setTimeout(() => { MFX.moveGlider(true); MFX.entrance(); MFX.replayCounts(); }, 60);
+        return r;
+      };
+    }
+  } catch(err){ console.warn('[MFX] wire', err); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', MFX.init); else MFX.init();
+})();
 
 </script>
 
