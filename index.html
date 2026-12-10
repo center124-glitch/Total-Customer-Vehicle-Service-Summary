@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <!--
   ระบบวิเคราะห์ยอดลูกค้า-ยอดรถยนต์ · เวอร์ชัน v113
+  v121 — ขึ้นปีใหม่อัตโนมัติ (พ.ศ. 2570 เป็นต้นไป) · ปฏิทินวันหยุดแก้ได้ในชีต · คู่กับ Code_43.gs
+  ■ แท็บปีใหม่สร้างเองโดย Code_43.gs ตามแบบแท็บปีก่อน พร้อมวันที่ครบทั้งปี (ธ.ค. เตรียมปีหน้า · 1 ม.ค. สร้างปีนี้ · บันทึกปีใหม่ก็สร้างให้)
+     แท็บที่เตรียมไว้แต่ยังว่าง ไม่ขึ้นเป็นปีว่างบนแดชบอร์ด · ปีใหม่ขึ้นเองทันทีที่บันทึกวันแรก
+  ■ ปฏิทินวันหยุด: ① แท็บ "ปฏิทินวันหยุด" ในชีต (ส่งมากับข้อมูล + จำไว้ในเครื่อง) ② ปฏิทินในตัว ③ ปีอนาคต = วันหยุดตายตัว+ชดเชย
+     • เพิ่ม พ.ศ. 2570 ตามประกาศ ธปท. 37/2569 (ราชกิจจานุเบกษา 25 ส.ค. 2569) — รอมติ ครม.: วันพืชมงคล/วันหยุดพิเศษ
+     • เพิ่ม 16 ธ.ค. 2569 วันหยุดราชการกรณีพิเศษ (มติ ครม. 10 พ.ย. 2569)
+     • ข้อมูลปฏิทินจากภายนอกตรวจรูปแบบก่อนใช้ · ปฏิทินเปลี่ยนแม้ตัวเลขเท่าเดิม → วาดหน้าใหม่ให้
+  ■ คำบรรยาย "พ.ศ. 2556–2569" ที่ฝังตายตัว → ปรับตามปีที่มีข้อมูลจริง · หมายเหตุรายงานบอกขอบเขตปฏิทินตามสถานะจริง
+  ■ เสริมความทนทาน: ผูกยอดเดือนเดียวกันปีก่อนทุกครั้งที่รับข้อมูล (กันยอดเทียบปีก่อนหายเมื่อชุดข้อมูลมาไม่ครบทุกปี)
+  ทดสอบ: Code_43.gs 38/38 (จำลองชีตข้ามปี 2569→2573) · หน้าเว็บกับข้อมูลปี 2570 20/20 · ลูกเล่น 19/19
+         เทียบ v120 ทั้ง 17 หน้า: ตัวเลขตรงกันทั้งหมด ต่างเพียงหมายเหตุปฏิทินวันหยุด 1 บรรทัด (แม่นขึ้น)
+
   v120 — ชุดลูกเล่นการใช้งาน (Motion & Micro-interaction) · ไม่แตะตรรกะข้อมูล
   ■ การ์ดลอยขึ้นทีละใบเมื่อเปิดหน้า · ตัวเลขบนการ์ดนับขึ้น (เปลี่ยนปี = นับจากค่าเดิมไปค่าใหม่ · ค่าเท่าเดิมไม่ขยับ · จบที่ค่าจริงตรงตัว)
   ■ แถบไฮไลต์เมนูข้างเลื่อนไหลแบบสปริงพร้อมประกายแสง · ไอคอนเมนูขยับเมื่อชี้
@@ -4174,7 +4186,7 @@ body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ท�
             <button class="top10ModeBtn seg__btn" data-mode="total">ยอดรวมทั้งปี</button>
           </div>
         </div>
-        <p class="sec-sub">เทียบข้ามปี พ.ศ. 2556–2569 · เลือกประเภทที่ต้องการดูได้ · เรียงจากมากไปน้อย</p>
+        <p class="sec-sub">เทียบข้ามปี พ.ศ. <span class="yr-range">2556–2569</span> · เลือกประเภทที่ต้องการดูได้ · เรียงจากมากไปน้อย</p>
 
         <!-- ตัวเลือกประเภท -->
         <div id="top10MetricChips" class="chip-row" style="margin-bottom:.9rem;"></div>
@@ -4437,7 +4449,7 @@ body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ท�
           </button>
         </div>
         <p class="sec-sub">
-          รวมข้อมูลทุกปีเข้าด้วยกัน (พ.ศ. 2556–2569) แล้วหา 10 วันที่ทำยอดสูงสุด
+          รวมข้อมูลทุกปีเข้าด้วยกัน (พ.ศ. <span class="yr-range">2556–2569</span>) แล้วหา 10 วันที่ทำยอดสูงสุด
           เพื่อดูว่า<b>งานอะไรที่ทำยอดได้สูงที่สุด</b>ในประวัติของศูนย์ฯ
         </p>
         <div class="chip-row" style="margin-bottom:.9rem;" id="allTimeMetricChips"></div>
@@ -4847,7 +4859,35 @@ const THAI_HOLIDAYS_2026 = {
   '2026-12-05': 'วันพ่อแห่งชาติ',
   '2026-12-07': 'ชดเชยวันพ่อแห่งชาติ',
   '2026-12-10': 'วันรัฐธรรมนูญ',
-  '2026-12-31': 'วันสิ้นปี'
+  '2026-12-16': 'วันหยุดราชการกรณีพิเศษ (มติ ครม. 10 พ.ย. 2569)',
+  '2026-12-31': 'วันสิ้นปี',
+  // ---- พ.ศ. 2570 (ค.ศ. 2027) — v121 ----
+  // ที่มา: ประกาศ ธปท. ที่ 37/2569 (ราชกิจจานุเบกษา 25 ส.ค. 2569) + หลักเกณฑ์วันหยุดราชการ
+  // ยังรอมติ ครม.: วันพืชมงคล และวันหยุดพิเศษ (ถ้ามี) → เพิ่มที่แท็บ "ปฏิทินวันหยุด" ในชีตได้เลย
+  '2027-01-01': 'วันขึ้นปีใหม่',
+  '2027-02-21': 'วันมาฆบูชา',
+  '2027-02-22': 'ชดเชยวันมาฆบูชา',
+  '2027-04-06': 'วันจักรี',
+  '2027-04-13': 'วันสงกรานต์',
+  '2027-04-14': 'วันสงกรานต์',
+  '2027-04-15': 'วันสงกรานต์',
+  '2027-05-01': 'วันแรงงานแห่งชาติ',
+  '2027-05-03': 'ชดเชยวันแรงงานแห่งชาติ',
+  '2027-05-04': 'วันฉัตรมงคล',
+  '2027-05-20': 'วันวิสาขบูชา',
+  '2027-06-03': 'วันเฉลิมพระชนมพรรษาสมเด็จพระนางเจ้าฯ พระบรมราชินี',
+  '2027-07-18': 'วันอาสาฬหบูชา',
+  '2027-07-19': 'วันเข้าพรรษา',
+  '2027-07-20': 'ชดเชยวันอาสาฬหบูชา',
+  '2027-07-28': 'วันเฉลิมพระชนมพรรษา ร.10',
+  '2027-08-12': 'วันแม่แห่งชาติ',
+  '2027-10-13': 'วันคล้ายวันสวรรคต ร.9',
+  '2027-10-23': 'วันปิยมหาราช',
+  '2027-10-25': 'ชดเชยวันปิยมหาราช',
+  '2027-12-05': 'วันพ่อแห่งชาติ',
+  '2027-12-06': 'ชดเชยวันพ่อแห่งชาติ',
+  '2027-12-10': 'วันรัฐธรรมนูญ',
+  '2027-12-31': 'วันสิ้นปี'
 };
 // ═══════════════════════════════════════════════════════════════
 // v106 ⑤ ขยายปฏิทินวันหยุดย้อนหลังถึง พ.ศ. 2556
@@ -4906,15 +4946,108 @@ const HOLIDAY_FULL_YEARS = [2025, 2026];
  * ★ ตารางที่กรอกมือ (2025–2026) มาก่อนเสมอ เพราะครอบคลุมกว่าและมีวันชดเชยด้วย
  */
 function isThaiHoliday(iso){
-  return THAI_HOLIDAYS_2026[iso] || FIXED_HOLIDAY_MAP[iso] || null;
+  const y = +String(iso).slice(0, 4);
+  // ① ปฏิทินจากแท็บ "ปฏิทินวันหยุด" (Code_43) — ปีที่ชีตส่งมา ใช้ชุดนั้นชุดเดียว (ลบวันในชีต = ยกเลิกได้จริง)
+  if (BACKEND_HOLIDAYS.coverage[y]) return BACKEND_HOLIDAYS.map[iso] || null;
+  // ② ปฏิทินในตัว (2568–2570) + วันหยุดตายตัว (ปีเก่า — เหมือนเดิมทุกประการ)
+  if (y < AUTO_HOLIDAY_FROM_YEAR) return THAI_HOLIDAYS_2026[iso] || FIXED_HOLIDAY_MAP[iso] || null;
+  // ③ ปีอนาคตที่ยังไม่มีในชีต: วันหยุดตายตัว + วันชดเชย (กฎเดียวกับ Code_43.gs)
+  return autoFixedHolidays(y)[iso] || null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// v121 — ปฏิทินวันหยุดสำหรับปี 2570 เป็นต้นไป (ไม่ต้องแก้โค้ดทุกปีอีก)
+// ───────────────────────────────────────────────────────────────
+// ★ แหล่งหลักย้ายไปอยู่ในแท็บ "ปฏิทินวันหยุด" ของ Google Sheets (Code_43.gs สร้างและส่งมากับข้อมูล)
+//   ผู้ดูแลเพิ่มวันพระ/วันหยุดพิเศษในชีตได้เอง → หน้าเว็บจัดกลุ่มวันธรรมดา/วันหยุดตามทันทีรอบซิงค์ถัดไป
+// ★ จำชุดล่าสุดไว้ในเครื่อง → ตอนออฟไลน์/ใช้ช่องทางสำรอง (gviz) ก็ยังจัดกลุ่มเหมือนกัน
+// ★ ปีเก่า (ก่อน 2568) ชีตไม่ส่งมา → ใช้กฎเดิม → ผลวิเคราะห์ย้อนหลังไม่เปลี่ยนแม้แต่ตัวเลขเดียว
+// ═══════════════════════════════════════════════════════════════
+const AUTO_HOLIDAY_FROM_YEAR = 2028;
+const BACKEND_HOLIDAYS_KEY = 'sbk_backend_holidays_v1';
+const BACKEND_HOLIDAYS = (function(){
+  try {
+    const o = JSON.parse(localStorage.getItem(BACKEND_HOLIDAYS_KEY) || 'null');
+    if (o && o.map && o.coverage && typeof o.map === 'object') return { map: o.map, coverage: o.coverage };
+  } catch(e){}
+  return { map: {}, coverage: {} };
+})();
+
+/** รับปฏิทินจาก payload ของ Code_43 — ตรวจรูปแบบทุกค่าก่อนใช้ (ข้อมูลจากภายนอก) · คืน true ถ้ามีการเปลี่ยนแปลง */
+function applyBackendHolidays(h){
+  if (!h || typeof h !== 'object' || !h.map || !h.coverage) return false;
+  const map = {}, coverage = {};
+  Object.keys(h.coverage).forEach(k => {
+    const y = +k, c = h.coverage[k];
+    if (!(y >= 1990 && y <= 2200) || !c || typeof c !== 'object') return;
+    coverage[y] = { level: c.level === 'full' ? 'full' : 'partial',
+                    label: String(c.label || (c.level === 'full' ? 'ครบถ้วน' : 'ยังไม่ครบ')).slice(0, 40),
+                    note: String(c.note || '').slice(0, 300), source: String(c.source || '').slice(0, 20) };
+  });
+  Object.keys(h.map).forEach(iso => {
+    if (!isValidISO(iso) || !coverage[+iso.slice(0, 4)]) return;
+    map[iso] = String(h.map[iso] || '').slice(0, 120) || 'วันหยุด';
+  });
+  const before = JSON.stringify(BACKEND_HOLIDAYS);
+  BACKEND_HOLIDAYS.map = map; BACKEND_HOLIDAYS.coverage = coverage;
+  const after = JSON.stringify(BACKEND_HOLIDAYS);
+  if (before === after) return false;
+  try { localStorage.setItem(BACKEND_HOLIDAYS_KEY, after); } catch(e){}
+  return true;
+}
+
+/** วันหยุดตายตัว + วันชดเชยของปีอนาคต — ตรรกะเดียวกับ autoFixedHolidays_() ใน Code_43.gs */
+const _autoHolidayMemo = {};
+function autoFixedHolidays(yearCE){
+  if (_autoHolidayMemo[yearCE]) return _autoHolidayMemo[yearCE];
+  const pad = n => String(n).padStart(2, '0'), out = {}, subs = {};
+  FIXED_HOLIDAYS.forEach(([mo, da, name, from, to]) => {
+    if (yearCE < from || yearCE > to) return;
+    out[`${yearCE}-${pad(mo)}-${pad(da)}`] = name.replace(/ \(ร\.10\)$/, '');
+  });
+  Object.keys(out).sort().forEach(k => {
+    const d = new Date(k + 'T00:00:00');
+    if (d.getDay() !== 0 && d.getDay() !== 6) return;
+    const c = new Date(d);
+    do { c.setDate(c.getDate() + 1); } while (c.getDay() === 0 || c.getDay() === 6 || out[toLocalISO(c)] || subs[toLocalISO(c)]);
+    if (c.getFullYear() === yearCE) subs[toLocalISO(c)] = 'ชดเชย' + out[k];
+  });
+  Object.assign(out, subs);
+  return (_autoHolidayMemo[yearCE] = out);
+}
+
+/** ข้อความขอบเขตปฏิทินวันหยุด (ใช้ในหมายเหตุรายงาน) — สร้างจากสถานะจริง ไม่ฝังปีตายตัวอีก */
+function holidayScopeText(){
+  const ys = Object.keys(state.years || {}).map(Number).sort((a,b)=>a-b);
+  const full = ys.filter(y => holidayCoverage(y).level === 'full').map(ceToBe);
+  const part = ys.filter(y => y >= 2025 && holidayCoverage(y).level !== 'full').map(ceToBe);
+  const rangeTxt = arr => !arr.length ? '' : (arr.length > 1 && arr[arr.length-1] - arr[0] === arr.length - 1)
+    ? `${arr[0]}–${arr[arr.length-1]}` : arr.join(', ');
+  let t = full.length ? `ปฏิทินนักขัตฤกษ์ครบถ้วน พ.ศ. ${rangeTxt(full)}` : 'ยังไม่มีปีที่ปฏิทินนักขัตฤกษ์ครบถ้วน';
+  if (part.length) t += ` · พ.ศ. ${rangeTxt(part)} ยังรอประกาศวันหยุดบางวัน`;
+  t += ' · ปีก่อน พ.ศ. 2568 นับเสาร์-อาทิตย์และวันหยุดตายตัวตามสุริยคติ';
+  return t;
 }
 
 /** ระดับความครบถ้วนของปฏิทินวันหยุดในปีที่กำหนด — ใช้แสดงคำเตือนให้ผู้ใช้ */
 function holidayCoverage(yearCE){
+  // v121: สถานะจากแท็บ "ปฏิทินวันหยุด" มาก่อน (ผู้ดูแลเปลี่ยนเป็น "ครบถ้วน" ได้เองเมื่อใส่ครบ)
+  if (BACKEND_HOLIDAYS.coverage[yearCE]){
+    const c = BACKEND_HOLIDAYS.coverage[yearCE];
+    return { level: c.level, label: c.label, note: c.note };
+  }
+  if (yearCE === 2027){
+    return { level: 'partial', label: 'ยังไม่ครบ',
+      note: 'ครบตามประกาศ ธปท. 37/2569 (รวมวันพระตามจันทรคติและวันชดเชย) · ยังรอมติ ครม.: วันพืชมงคล และวันหยุดพิเศษ (ถ้ามี)' };
+  }
+  if (yearCE >= AUTO_HOLIDAY_FROM_YEAR){
+    return { level: 'partial', label: 'ยังไม่ครบ',
+      note: 'มีวันหยุดตายตัวและวันชดเชยแล้ว · ยังไม่รวมวันพระตามจันทรคติและวันหยุดพิเศษ — เพิ่มได้ที่แท็บ "ปฏิทินวันหยุด" ใน Google Sheets' };
+  }
   if (HOLIDAY_FULL_YEARS.includes(yearCE)){
     return { level: 'full', label: 'ครบถ้วน', note: 'รวมวันพระตามจันทรคติ วันชดเชย และวันหยุดพิเศษตามมติ ครม.' };
   }
-  if (yearCE >= 2013 && yearCE <= 2030){
+  if (yearCE >= 2013 && yearCE < 2025){
     return { level: 'partial', label: 'บางส่วน',
       note: 'มีเฉพาะวันหยุดตายตัวตามปฏิทินสุริยคติ · ยังไม่รวมวันพระตามจันทรคติ (มาฆบูชา/วิสาขบูชา/อาสาฬหบูชา/เข้าพรรษา) วันชดเชย และวันหยุดพิเศษตามมติ ครม.' };
   }
@@ -9044,7 +9177,9 @@ function acceptYears(incoming){
   //   state.data จะยังชี้ไปก้อน "เก่าที่หลุดจากคลัง" ทำให้การแก้ไขหลังจากนั้นเขียนลงก้อนกำพร้า
   //   แล้วหายไปในรอบซิงค์ถัดไปโดยไม่มีข้อความเตือนใดๆ (ข้อมูลผู้ใช้หายจริง)
   state.data = state.years[state.year] || state.data;
-  if (changed){ linkPrevYearTotals(state.years); }
+  // v121: ผูกยอดปีก่อนทุกครั้ง (เดิมผูกเฉพาะเมื่อ changed) — ก้อนปีถูกแทนที่ทุกรอบแม้ตัวเลขเท่าเดิม
+  //   ถ้าชุดข้อมูลที่รับมามีบางปี (เช่นปีใหม่ปีเดียว) ยอดเทียบปีก่อนของปีนั้นจะหายเงียบๆ · ต้นทุนต่ำมาก (~15 ปี × 12 เดือน)
+  linkPrevYearTotals(state.years);
   return changed;
 }
 
@@ -9225,9 +9360,13 @@ async function syncAllFromSheets(silent){
     // ── ขั้นที่ 1: Apps Script (แหล่งหลัก) ──
     try {
       const raw = await withRetry(() => fetchFromAppsScript(), 'Apps Script');
+      // v121: ปฏิทินวันหยุดต้องเข้าก่อน normalize — ไม่งั้นวันหยุดใหม่ในชีตจะมีผลช้าไป 1 รอบ
+      const holidaysChanged = applyBackendHolidays(raw && raw.holidays);
       const years = normalizeAppsScriptYears(raw);
       lastBackendVersion = (raw && typeof raw.version === 'string') ? raw.version.slice(0, 40) : null;   // v119
       changedYears = acceptYears(years);
+      // v121: ปฏิทินวันหยุดเปลี่ยน (ตัวเลขเท่าเดิม ลายนิ้วมือจึงเท่าเดิม) แต่การจัดกลุ่มวันหยุดเปลี่ยน → ต้องวาดใหม่
+      if (holidaysChanged && !changedYears) changedYears = 1;
       rememberDiscoveredYears(Object.keys(years).map(Number));   // v111
       lastDataIssues = Array.isArray(raw.dataIssues) ? raw.dataIssues : [];
       source = 'appsscript';
@@ -11162,7 +11301,22 @@ function renderEventSearch(){
     b.addEventListener('click', () => setActiveYear(Number(b.dataset.jumpyear))));
 }
 
+/** v121: ช่วงปีที่มีข้อมูลจริง (เดิมฝัง "2556–2569" ตายตัว → ปี 2570 จะไม่ขึ้นในคำบรรยาย) */
+function refreshYearRangeLabels(){
+  try {
+    const ys = Object.keys(state.years || {}).map(Number).filter(y => {
+      const m = state.years[y]; return m && Object.keys(m).some(k => (m[k].daily || []).length);
+    }).sort((a,b)=>a-b);
+    if (!ys.length) return;
+    const txt = ys.length > 1 ? `${ceToBe(ys[0])}–${ceToBe(ys[ys.length-1])}` : String(ceToBe(ys[0]));
+    document.querySelectorAll('.yr-range').forEach(el => { if (el.textContent !== txt) el.textContent = txt; });
+    const opt = document.querySelector('option[value="peaksAll"]');
+    if (opt) opt.textContent = `ยอดสูงสุด — เทียบทุกปี (${txt})`;
+  } catch(e){ console.warn('อัปเดตช่วงปีไม่ได้:', e); }
+}
+
 function renderCurrentView(){
+  refreshYearRangeLabels();
   // ล้างกล่องแจ้ง error เดิมก่อนเรนเดอร์รอบใหม่ (ไม่งั้นจะค้างอยู่แม้แก้ได้แล้ว)
   const sec = document.getElementById('view-' + state.currentView);
   if (sec){ const old = sec.querySelector('[data-render-error]'); if (old) old.remove(); }
@@ -12634,7 +12788,7 @@ function buildAllTimeReport(container, pageIds){
         `การบันทึกงานกิจกรรมเริ่มตั้งแต่ พ.ศ. 2564 — วันที่ติดอันดับจากปีก่อนหน้านั้นจึงไม่มีชื่องานกำกับ
          ไม่ได้แปลว่าวันนั้นไม่มีการจัดงาน`,
         `"วันหยุด" ในรายงานนี้หมายรวมเสาร์-อาทิตย์และวันหยุดนักขัตฤกษ์
-         (ปฏิทินนักขัตฤกษ์ในระบบครอบคลุม พ.ศ. 2568–2569 ปีก่อนหน้านับเฉพาะเสาร์-อาทิตย์)`
+         (${holidayScopeText()})`
       ]) +
     `</div>` + rptFooter(2, 2, `ข้อมูล ณ ${nowThaiDateStr()}`, T);
   container.appendChild(p2); pageIds.push('rptAT2');
@@ -13055,7 +13209,8 @@ function buildOverviewReport(container, pageIds){
         rptSourceLine(),
         `ขอบเขตรายงาน: ปี พ.ศ. ${yr} ช่วง${period} รวม ${fmt(ov.grand.days)} วันที่มีการบันทึกยอด`,
         `"ค่าเฉลี่ยต่อวัน" คำนวณจากจำนวนวันที่มีข้อมูลจริง ไม่ใช่จำนวนวันตามปฏิทิน`,
-        `"กลุ่มวันหยุด" นับรวมวันเสาร์-อาทิตย์และวันหยุดนักขัตฤกษ์ (มีปฏิทินวันหยุดตั้งแต่ พ.ศ. 2568 เป็นต้นไป · ปีก่อนหน้าใช้เสาร์-อาทิตย์ตามปฏิทิน)`,
+        `"กลุ่มวันหยุด" นับรวมวันเสาร์-อาทิตย์และวันหยุดนักขัตฤกษ์ (${holidayScopeText()})` +
+          (holidayCoverage(+state.year).level !== 'full' && +state.year >= 2025 ? ` · <b>พ.ศ. ${ceToBe(+state.year)}:</b> ${esc(holidayCoverage(+state.year).note)}` : ''),
         `<b>ข้อจำกัด:</b> แต่ละปีเก็บตัวชี้วัดไม่เท่ากัน — เดลิเวอรี่เริ่ม พ.ศ. 2563 · MRT และแท็กซี่เริ่ม พ.ศ. 2564 · บันทึกงานกิจกรรมเริ่ม พ.ศ. 2564${partial ? ` · เดือนล่าสุดมีข้อมูลถึงวันที่ ${partial.daysActual} จึงยังไม่ควรนำยอดรวมไปเทียบกับเดือนที่ครบเดือน` : ''}`
       ])}
       ${reportSignatureBlock()}
