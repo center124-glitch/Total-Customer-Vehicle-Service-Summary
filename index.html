@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <!--
   ระบบวิเคราะห์ยอดลูกค้า-ยอดรถยนต์ · เวอร์ชัน v113
+  v123 — การ์ด "คาดการณ์ยอดสิ้นเดือน" แบบกะทัดรัด (สูงลด ~60%)
+  ■ หัวการ์ดบรรทัดเดียว (ชื่อ · จำนวนวัน · วันที่เหลือ · ความเชื่อมั่น) · 6 ตัวชี้วัดแถวเดียว
+     เดิมคลาส lg:grid-cols-6 ไม่มีใน Tailwind ที่คอมไพล์ไว้ → ตกเป็น 3×2 · ตอนนี้ใช้ CSS ของตัวเอง
+  ■ คำอธิบายวิธีคำนวณพับเก็บในปุ่ม "วิธีคิด" (จำสถานะเปิดไว้ข้ามการซิงค์) · tooltip ต่อช่องบอก มีแล้ว + คาดเพิ่ม = ยอดคาดการณ์
+  ■ ความสูง: จอ 1900px 326→132px · 1280px 346→132px · มือถือ 562→253px (3 คอลัมน์ แสดง "+คาดเพิ่ม")
+  ทดสอบ: ตัวเลขทุกช่องตรงกับ v122 · v122 28/28 · v121 20/20 · ลูกเล่น 19/19
+
+  v122 — ตัวเลือกเดือนแบบดรอปดาวน์ · ตรวจทาน edge case รอบใหม่ · คู่กับ Code_44.gs
+  ■ หน้ารายเดือน: ชิป 12 เดือน (2 บรรทัด) → แถบเลือกเดือน [‹] [ดรอปดาวน์จัดกลุ่มไตรมาส] [›] + แถบความครบของข้อมูล + ปุ่ม "เดือนล่าสุด"
+     ปุ่มก่อนหน้า/ถัดไปข้ามปีได้ (ตัวเลือกปีด้านบนเปลี่ยนตาม) · เดือนที่ยังไม่ครบบอก "x/y วัน" ในรายการ · มือถือเต็มความกว้าง
+  ■ แก้บั๊ก: ตารางเปรียบเทียบ 3 ตารางปัดเปอร์เซ็นต์เป็นจำนวนเต็ม (▲3.8% → "▲ 4%", ▲0.4% → "▲ 0%") → ทศนิยม 1 ตำแหน่ง · ค่า 0.0 แสดงเป็นกลาง
+  ■ แก้บั๊ก: toast ชนิด "warn" ไม่มีสี/ไอคอน (กล่องโปร่งใส) · ชนิดที่ไม่รู้จักใช้แบบ info · error ที่ซ้ำ (×N) หายเร็วกว่า error ครั้งแรก
+  ■ คำเตือนจากสคริปต์ (เช่น แท็บซ้ำปี) แสดงให้ผู้ใช้เห็น 1 ครั้งต่อชุดข้อความ (เดิมส่งมาแต่ไม่เคยแสดง)
+  ■ ย้อนไปใช้สคริปต์รุ่นที่ไม่ส่งปฏิทินวันหยุด → ล้างปฏิทินที่จำไว้ ไม่ค้างทับปฏิทินในตัว
+  ■ Code_44.gs: แท็บซ้ำปี (เช่น "สำเนาของ 2026") เลือกแท็บหลักตามกติกาเดียวกับช่องทางสำรอง + แจ้งเตือน (เดิมทับกันเงียบๆ)
+     ชื่อแท็บปีใหม่ตามแบบปีก่อน · วันที่ปีย่อในแท็บปฏิทิน ("22/2/70") อ่านเป็น พ.ศ. 2570 (เดิม ค.ศ. 2070) · รอล็อก 3 วิ
+  ทดสอบ: v122 28/28 · Code_44.gs 38/38 + 16/16 · v121 20/20 · ลูกเล่น 19/19 · เทียบ v121 ทุกหน้า ตัวเลขตรงกันทั้งหมด
+
   v121 — ขึ้นปีใหม่อัตโนมัติ (พ.ศ. 2570 เป็นต้นไป) · ปฏิทินวันหยุดแก้ได้ในชีต · คู่กับ Code_43.gs
   ■ แท็บปีใหม่สร้างเองโดย Code_43.gs ตามแบบแท็บปีก่อน พร้อมวันที่ครบทั้งปี (ธ.ค. เตรียมปีหน้า · 1 ม.ค. สร้างปีนี้ · บันทึกปีใหม่ก็สร้างให้)
      แท็บที่เตรียมไว้แต่ยังว่าง ไม่ขึ้นเป็นปีว่างบนแดชบอร์ด · ปีใหม่ขึ้นเองทันทีที่บันทึกวันแรก
@@ -2982,6 +3000,46 @@ html:not(.dark) .bgfx-star{filter:saturate(1.3);}
 .bgfx-toggle[aria-pressed="true"] .bgfx-toggle__track::after{transform:translateX(15px);}
 #reportCanvas{position:fixed; left:-20000px; top:0;}
 .month-chip{transition:all .2s ease;}
+/* ═══ v122: แถบเลือกเดือน ═══ */
+.month-bar{display:flex;align-items:center;justify-content:space-between;gap:.75rem 1.25rem;flex-wrap:wrap;padding:.7rem .85rem;}
+.month-bar__nav{display:flex;align-items:center;gap:.5rem;min-width:0;}
+.month-bar__pick{display:flex;align-items:center;gap:.55rem;min-width:0;}
+.month-bar__label{display:inline-flex;align-items:center;gap:.35rem;font-size:.72rem;font-weight:600;color:var(--ink-soft);white-space:nowrap;}
+.month-select{font-size:.95rem;padding:.6rem 2.2rem .6rem .95rem;min-width:13.5rem;}
+.month-select optgroup{background:var(--bg-elev);color:var(--ink-soft);font-weight:700;font-style:normal;}
+.month-nav-btn{display:inline-flex;align-items:center;justify-content:center;width:2.5rem;height:2.5rem;flex:0 0 auto;
+  border:1px solid var(--line);background:var(--bg-elev);color:var(--ink);cursor:pointer;
+  transition:background .15s ease,color .15s ease,border-color .15s ease,transform .15s ease,opacity .15s ease;}
+.month-nav-btn:hover:not(:disabled){border-color:var(--gate-a1);color:var(--gate-a1);transform:translateY(-1px);}
+.month-nav-btn:disabled{opacity:.35;cursor:not-allowed;}
+.month-nav-btn:focus-visible,.month-latest-btn:focus-visible{outline:2px solid var(--gate-a1);outline-offset:2px;}
+.month-bar__meta{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-left:auto;min-width:0;}
+.month-bar__fill{display:flex;flex-direction:column;gap:.3rem;min-width:12rem;}
+.month-fill__txt{display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.74rem;color:var(--ink-soft);white-space:nowrap;}
+.month-fill__txt b{color:var(--ink);font-weight:700;}
+.month-fill__badge{display:inline-flex;align-items:center;gap:.25rem;font-size:.68rem;font-weight:700;padding:.12rem .5rem;border-radius:99px;}
+.month-fill__badge--full{background:rgba(16,185,129,.14);color:#047857;}
+.month-fill__badge--part{background:rgba(245,158,11,.16);color:var(--warn-ink,#92400e);}
+html.dark .month-fill__badge--full{color:#6ee7b7;}
+.month-fill__track{height:6px;border-radius:99px;background:var(--line);overflow:hidden;}
+.month-fill__bar{height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--gate-a1),var(--gate-a2));
+  transform-origin:0 50%;transition:transform .5s cubic-bezier(.2,.8,.2,1);}
+.month-latest-btn{display:inline-flex;align-items:center;gap:.35rem;font-size:.76rem;font-weight:700;padding:.5rem .8rem;cursor:pointer;
+  color:var(--gate-a1);background:color-mix(in srgb,var(--gate-a1) 10%,transparent);border:1px solid color-mix(in srgb,var(--gate-a1) 35%,transparent);
+  transition:background .15s ease,transform .15s ease;}
+.month-latest-btn:hover{background:color-mix(in srgb,var(--gate-a1) 18%,transparent);transform:translateY(-1px);}
+.month-latest-btn[hidden]{display:none;}
+@media (max-width:640px){
+  .month-bar{padding:.6rem;}
+  .month-bar__nav{width:100%;}
+  .month-bar__pick{flex:1;}
+  .month-bar__label{display:none;}
+  .month-select__wrap{flex:1;}
+  .month-select{width:100%;min-width:0;}
+  .month-bar__meta{width:100%;margin-left:0;}
+  .month-bar__fill{flex:1;min-width:0;}
+}
+@media (prefers-reduced-motion: reduce){ .month-fill__bar,.month-nav-btn,.month-latest-btn{transition:none;} }
 .month-chip.active{background:var(--gate-a1); color:#fff; border-color:var(--gate-a1);}
 .week-chip{transition:all .2s ease;}
 .week-chip.active{background:var(--gate-c1); color:#fff; border-color:var(--gate-c1);}
@@ -3057,6 +3115,41 @@ html.dark .nav-btn.active{background:linear-gradient(135deg,var(--gate-a1),var(-
 .tint-indigo{background:linear-gradient(145deg, color-mix(in srgb, var(--gate-a1) 12%, var(--bg-elev)) 0%, var(--bg-elev) 72%);}
 .tint-violet{background:linear-gradient(145deg, color-mix(in srgb, var(--gate-a2) 12%, var(--bg-elev)) 0%, var(--bg-elev) 72%);}
 .tint-amber{background:linear-gradient(145deg, color-mix(in srgb, var(--gate-b1) 14%, var(--bg-elev)) 0%, var(--bg-elev) 72%);}
+/* ═══ v123: การ์ดคาดการณ์ยอดสิ้นเดือนแบบกะทัดรัด ═══
+   เดิมสูง ~360px (คลาส lg:grid-cols-6 ไม่มีใน Tailwind ที่คอมไพล์ไว้ → 6 ช่องตกเป็น 3×2 + คำอธิบายยาวท้ายการ์ด)
+   ใหม่: หัวการ์ดบรรทัดเดียว + 6 ช่องแถวเดียว (~150px) · คำอธิบายวิธีคิดพับเก็บ เปิดดูเมื่อต้องการ */
+.fc-card{padding:.85rem 1rem;}
+.fc-head{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .75rem;margin-bottom:.6rem;}
+.fc-title{display:flex;align-items:center;gap:.45rem;font-weight:600;font-size:.95rem;margin:0;}
+.fc-meta{font-size:.72rem;color:var(--ink-soft);white-space:nowrap;}
+.fc-meta b{color:var(--ink);font-weight:700;}
+.fc-right{display:flex;align-items:center;gap:.5rem;margin-left:auto;}
+.fc-badge{font-size:.68rem;font-weight:700;padding:.18rem .6rem;border-radius:99px;white-space:nowrap;}
+.fc-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5rem;}
+.fc-cell{background:var(--bg-elev);border:1px solid var(--line);border-radius:.7rem;padding:.45rem .65rem;min-width:0;}
+.fc-cell__lbl{font-size:.68rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fc-cell__val{font-family:var(--font-display,inherit);font-weight:700;font-size:1.05rem;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.fc-cell__val small{font-size:.66rem;font-weight:400;color:var(--ink-soft);margin-left:.15rem;}
+.fc-cell__sub{font-size:.64rem;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fc-add-lbl{display:none;}
+.fc-how{font-size:.7rem;color:var(--ink-soft);}
+.fc-how summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:.25rem;font-weight:600;color:var(--gate-a1);white-space:nowrap;}
+.fc-how summary::-webkit-details-marker{display:none;}
+.fc-how summary:focus-visible{outline:2px solid var(--gate-a1);outline-offset:2px;border-radius:4px;}
+.fc-how[open] summary{margin-bottom:.35rem;}
+.fc-how__body{font-size:.72rem;color:var(--ink-soft);line-height:1.6;margin-top:.5rem;padding:.55rem .7rem;border-radius:.6rem;background:var(--bg-elev);border:1px dashed var(--line);}
+@media (max-width:1100px){ .fc-grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
+@media (max-width:340px){ .fc-grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+@media (max-width:560px){
+  .fc-card{padding:.7rem .7rem;}
+  .fc-grid{gap:.4rem;}
+  .fc-cell{padding:.4rem .5rem;}
+  .fc-cell__val{font-size:.92rem;}
+  .fc-cell__val small{display:none;}          /* หน่วยดูได้จากชื่อช่อง/tooltip — เก็บที่ให้ตัวเลขไม่ล้น */
+  .fc-cell__sub{font-size:.6rem;}
+  .fc-have{display:none;} .fc-add-lbl{display:inline;}   /* จอแคบ: แสดงเฉพาะยอดที่คาดว่าจะเพิ่ม (ยอดที่มีแล้วดูได้จากการ์ดสรุปด้านล่าง) */
+  .fc-right{margin-left:0;width:100%;justify-content:space-between;}
+}
 .tint-cyan{background:linear-gradient(145deg, color-mix(in srgb, var(--gate-c1) 13%, var(--bg-elev)) 0%, var(--bg-elev) 72%);}
 .tint-teal{background:linear-gradient(145deg, color-mix(in srgb, var(--gate-c2) 12%, var(--bg-elev)) 0%, var(--bg-elev) 72%);}
 .tint-pink{background:linear-gradient(145deg, color-mix(in srgb, var(--gate-d1) 12%, var(--bg-elev)) 0%, var(--bg-elev) 72%);}
@@ -3360,11 +3453,11 @@ html.dark .nav-btn.active{background:linear-gradient(135deg,var(--gate-a1),var(-
 
 /* ═══ K) แถบชิปเดือน/สัปดาห์ — เลื่อนแนวนอนบนมือถือ ไม่ให้กินความสูง 3 บรรทัด ═══ */
 @media (max-width:640px){
-  #monthChips,#weekChips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  #weekChips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
     scroll-snap-type:x proximity;padding-bottom:4px;}
-  #monthChips::-webkit-scrollbar,#weekChips::-webkit-scrollbar{height:4px}
-  #monthChips::-webkit-scrollbar-thumb,#weekChips::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
-  #monthChips > *,#weekChips > *{flex:0 0 auto;scroll-snap-align:center;}
+  #weekChips::-webkit-scrollbar{height:4px}
+  #weekChips::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+  #weekChips > *{flex:0 0 auto;scroll-snap-align:center;}
 }
 
 /* ═══ L) ป้องกันเนื้อหาล้นจอแนวนอนทั้งแอป (สาเหตุยอดฮิตของ "จอเลื่อนซ้ายขวาได้ทั้งหน้า") ═══
@@ -4230,12 +4323,41 @@ body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ท�
           <p class="text-sm mt-1" style="color:var(--ink-soft);">เลือกเดือนเพื่อดูรายละเอียดรายวัน</p>
         </div>
       </div>
-      <div id="monthChips" class="flex flex-wrap gap-2 mb-5"></div>
+      <!-- ★ v122: ชิป 12 เดือน (2 บรรทัด กินพื้นที่) → แถบเลือกเดือนแบบดรอปดาวน์
+           [‹ ก่อนหน้า] [ดรอปดาวน์จัดกลุ่มตามไตรมาส] [ถัดไป ›]  ·  ความครบของข้อมูล + ปุ่มกลับเดือนล่าสุด
+           ปุ่มก่อนหน้า/ถัดไป "ข้ามปีได้" (ม.ค. ← ธ.ค. ปีก่อน) โดยเปลี่ยนตัวเลือกปีด้านบนให้ตรงกันเสมอ -->
+      <div id="monthBar" class="month-bar card rounded-2xl mb-5" role="group" aria-label="เลือกเดือน">
+        <div class="month-bar__nav">
+          <button type="button" id="monthPrev" class="month-nav-btn rounded-xl" aria-label="เดือนก่อนหน้า" title="เดือนก่อนหน้า">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <div class="month-bar__pick">
+            <label class="month-bar__label" for="monthSelect">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gate-a1)" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 13h3M8 17h6"/></svg>
+              <span>เดือน</span>
+            </label>
+            <div class="year-picker__wrap month-select__wrap">
+              <select id="monthSelect" class="year-select month-select" aria-label="เลือกเดือนที่ต้องการดูรายละเอียด"></select>
+              <svg class="year-select__caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+          </div>
+          <button type="button" id="monthNext" class="month-nav-btn rounded-xl" aria-label="เดือนถัดไป" title="เดือนถัดไป">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div class="month-bar__meta">
+          <div class="month-bar__fill" id="monthFill" aria-live="polite"></div>
+          <button type="button" id="monthLatest" class="month-latest-btn rounded-xl" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <span>เดือนล่าสุด</span>
+          </button>
+        </div>
+      </div>
 
       <div id="monthPartialNotice" class="hidden mb-4 text-sm px-4 py-3 rounded-xl" style="background:rgba(245,158,11,.14); color:var(--warn-ink); border:1px solid rgba(245,158,11,.4);"></div>
 
       <!-- v106 ⑧: พยากรณ์ยอดสิ้นเดือน — แสดงเฉพาะเดือนที่ข้อมูลยังไม่ครบ -->
-      <div id="forecastCard" class="card rounded-2xl p-5 mb-5 tint-cyan" style="display:none;"></div>
+      <div id="forecastCard" class="card rounded-2xl mb-5 tint-cyan fc-card" style="display:none;"></div>
 
       <!-- v106 ⑦: เปรียบเทียบสองช่วงเวลา -->
       <details id="comparePanel" class="card rounded-2xl mb-5" style="padding:0;overflow:hidden;">
@@ -4994,6 +5116,30 @@ function applyBackendHolidays(h){
   if (before === after) return false;
   try { localStorage.setItem(BACKEND_HOLIDAYS_KEY, after); } catch(e){}
   return true;
+}
+
+function clearBackendHolidays(){
+  if (!Object.keys(BACKEND_HOLIDAYS.coverage).length) return false;
+  BACKEND_HOLIDAYS.map = {}; BACKEND_HOLIDAYS.coverage = {};
+  try { localStorage.removeItem(BACKEND_HOLIDAYS_KEY); } catch(e){}
+  return true;
+}
+
+/**
+ * v122 — คำเตือนจากสคริปต์ (เช่น แท็บซ้ำปี/แท็บอ่านไม่ได้) เดิมถูกส่งมาแต่หน้าเว็บไม่เคยแสดง
+ * แสดงครั้งเดียวต่อชุดข้อความ (ซิงค์ทุก 5 นาทีจะไม่เด้งซ้ำ) · เก็บไว้ใน console ให้ตรวจย้อนได้
+ */
+let _lastBackendWarnKey = '';
+function notifyBackendWarnings(list){
+  try {
+    const arr = Array.isArray(list) ? list.map(x => String(x == null ? '' : x).slice(0, 300)).filter(Boolean).slice(0, 10) : [];
+    const key = arr.join('\n');
+    if (key === _lastBackendWarnKey) return;
+    _lastBackendWarnKey = key;
+    if (!arr.length) return;
+    console.warn('[Google Sheets] คำเตือนจากสคริปต์:', arr);
+    showToast(arr.length === 1 ? arr[0] : `${arr[0]} (และอีก ${arr.length - 1} รายการ — ดูใน Console)`, 'warn');
+  } catch(e){}
 }
 
 /** วันหยุดตายตัว + วันชดเชยของปีอนาคต — ตรรกะเดียวกับ autoFixedHolidays_() ใน Code_43.gs */
@@ -5864,6 +6010,20 @@ function fmt(n){
   if (n === null || n === undefined || !isFinite(v)) return '-';
   return Math.round(v).toLocaleString('th-TH');
 }
+/**
+ * v122 — ชิปเปอร์เซ็นต์เปลี่ยนแปลง ใช้ร่วมกันทุกตารางเปรียบเทียบ
+ * ★ บั๊กเดิม: ${fmt(Math.abs(d).toFixed(1))} — fmt() ปัดเป็นจำนวนเต็ม ทศนิยมที่ตั้งใจแสดงจึงหาย
+ *   ▲3.8% แสดงเป็น "▲ 4%" · ▲0.4% แสดงเป็น "▲ 0%" (ขัดกับลูกศรขึ้น)
+ * ★ ค่าที่ปัดแล้วเป็น 0.0 → แสดงเป็นกลาง "● 0.0%" ไม่ใช้ลูกศรขึ้น/ลงที่ชวนเข้าใจผิด
+ */
+function pctChipHtml(d){
+  if (d === null || d === undefined || !isFinite(d)) return `<span style="color:var(--ink-soft);">—</span>`;
+  const r = Math.round(d * 10) / 10;
+  if (r === 0) return `<span style="color:var(--ink-soft);font-weight:700;white-space:nowrap;">● 0.0%</span>`;
+  const up = r > 0;
+  return `<span style="color:${up ? 'var(--up)' : 'var(--down)'};font-weight:700;white-space:nowrap;">${up ? '▲' : '▼'} ${fmt1(Math.abs(r))}%</span>`;
+}
+
 function fmt1(n){
   const v = (typeof n === 'number') ? n : (typeof n === 'string' && n.trim() !== '' ? Number(n) : NaN);
   if (!isFinite(v)) return '-';   // v119: เดิมสตริงตัวเลข/true หลุดออกไปแสดงดิบโดยไม่จัดรูปแบบ
@@ -5918,18 +6078,20 @@ function nowThaiDateStr(){
 }
 
 function showToast(message, kind){
-  kind = kind || 'success';
   // v102: ใช้ตัวแปรธีมแทนสีคงที่ → toast เปลี่ยนโทนตามธีมที่ผู้ใช้เลือก
   const colors = {
     success: 'linear-gradient(135deg,#0B6C64,#17A398)',
     error: 'linear-gradient(135deg,#A9401C,#C0392B)',
+    warn: 'linear-gradient(135deg,#B45309,#D97706)',      // v122: คำเตือน (เดิมไม่มี → กล่องโปร่งใส ไม่มีไอคอน)
     info: 'linear-gradient(135deg,var(--gate-a1),var(--gate-a2))'
   };
   const icons = {
     success: '<path d="M20 6L9 17l-5-5"/>',
     error: '<path d="M18 6L6 18M6 6l12 12"/>',
+    warn: '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
   };
+  kind = colors[kind] ? kind : (kind ? 'info' : 'success');   // v122: ชนิดที่ไม่รู้จัก → info (ไม่แสดงกล่องว่าง)
   // ★ v102: กันกรณีถูกเรียกก่อน DOM พร้อม หรือ container ถูกลบไป
   //   เดิมจะ throw ที่ .appendChild(null) — และเพราะ showToast ถูกใช้ใน catch หลายจุด
   //   error จริงจะถูกกลบด้วย error ใหม่ ทำให้สืบสาเหตุไม่ได้เลย
@@ -5944,14 +6106,14 @@ function showToast(message, kind){
     dup.dataset.count = n;
     const badge = dup.querySelector('.toast-count');
     if (badge) badge.textContent = '×' + n;
-    clearTimeout(dup._t); dup._t = setTimeout(() => dup._hide && dup._hide(), 3200);
+    clearTimeout(dup._t); dup._t = setTimeout(() => dup._hide && dup._hide(), (kind === 'error' || kind === 'warn') ? 6500 : 3200);   // v122: เดิม 3.2 วิเสมอ → error ซ้ำหายเร็วกว่า error ครั้งแรก
     return;
   }
   const live = [...holder.children].filter(c => c.style.opacity !== '0');
   while (live.length >= 4){ const old = live.shift(); old.remove(); }
   const el = document.createElement('div');
   el.dataset.key = key; el.dataset.count = 1;
-  el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  el.setAttribute('role', (kind === 'error' || kind === 'warn') ? 'alert' : 'status');
   el.className = 'toast flex items-center gap-2 px-4 py-3 rounded-xl text-white text-sm font-medium shadow-lg';
   el.style.background = colors[kind] || colors.success;
   el.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">${icons[kind] || icons.success}</svg><span>${esc(String(message))}</span>`;
@@ -5960,7 +6122,7 @@ function showToast(message, kind){
   holder.appendChild(el);
   el._hide = () => { el.style.opacity='0'; el.style.transform='translateY(8px)'; el.style.transition='all .3s ease'; setTimeout(()=>el.remove(), 300); };
   // ข้อความแจ้งข้อผิดพลาดค้างนานกว่า (6.5 วิ) — มักยาวและต้องอ่านให้จบก่อนตัดสินใจทำต่อ
-  el._t = setTimeout(el._hide, kind === 'error' ? 6500 : 3200);
+  el._t = setTimeout(el._hide, (kind === 'error' || kind === 'warn') ? 6500 : 3200);   // คำเตือนต้องอ่านทัน
 }
 function setLoading(on, text){
   const ov = document.getElementById('loadingOverlay');
@@ -6873,23 +7035,141 @@ function renderInsights(ov){
 // ═══════════════════════════════════════════════════════════════
 // MONTHLY DETAIL VIEW
 // ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+// v122 — แถบเลือกเดือน (ดรอปดาวน์ + ก่อนหน้า/ถัดไป ข้ามปี + ความครบของข้อมูล)
+// ───────────────────────────────────────────────────────────────
+// ★ ชื่อฟังก์ชันคงเดิม (renderMonthChips) เพราะ renderMonthly และส่วนอื่นเรียกใช้อยู่
+// ★ สร้าง <option> ด้วย DOM API (textContent) ไม่ต่อสตริง HTML — ชื่อเดือน/ปีมาจากข้อมูลภายนอก
+// ★ ผูกอีเวนต์ครั้งเดียว (dataset.bound) — ฟังก์ชันนี้ถูกเรียกทุกครั้งที่วาดหน้ารายเดือน
+// ═══════════════════════════════════════════════════════════════
+const QUARTER_LABEL = ['ไตรมาส 1 · ม.ค.–มี.ค.', 'ไตรมาส 2 · เม.ย.–มิ.ย.', 'ไตรมาส 3 · ก.ค.–ก.ย.', 'ไตรมาส 4 · ต.ค.–ธ.ค.'];
+
+/** เดือนที่มีข้อมูลของปีใดๆ (ไม่ใช่แค่ปีที่เปิดอยู่) — ใช้หาเดือนถัดไป/ก่อนหน้าข้ามปี */
+function monthKeysOfYear(y){
+  const b = state.years && state.years[y];
+  if (!b) return [];
+  return MONTH_KEY_ORDER.filter(k => b[k] && Array.isArray(b[k].daily) && b[k].daily.length > 0);
+}
+
+/** ความครบของเดือน: วันที่มีบันทึกจริง / จำนวนวันในเดือน (นับตามปฏิทินจริง รวมปีอธิกสุรทิน) */
+function monthFillInfo(m){
+  if (!m || !Array.isArray(m.daily)) return { rec: 0, total: 0, pct: 0, full: false };
+  const y = Number(m.year), mn = Number(m.monthNum);
+  const total = (y > 0 && mn >= 1 && mn <= 12) ? new Date(y, mn, 0).getDate() : m.daily.length;
+  const rec = m.daily.filter(d => d && hasAnyRecord(d)).length;
+  const pct = total > 0 ? Math.max(0, Math.min(1, rec / total)) : 0;
+  return { rec, total, pct, full: total > 0 && rec >= total };
+}
+
+/** ลำดับเดือนทั้งหมดข้ามทุกปี [{y,k}] — ปุ่มก่อนหน้า/ถัดไปเดินตามลำดับนี้ */
+function allMonthSequence(){
+  const seq = [];
+  availableYears().forEach(y => monthKeysOfYear(y).forEach(k => seq.push({ y, k })));
+  return seq;
+}
+
+/** ไปยังเดือน (อาจเป็นคนละปี) — เปลี่ยนปีโดยไม่วาดซ้ำสองรอบ แล้ววาดครั้งเดียว */
+function goToMonth(y, k, byUser){
+  try {
+    y = Number(y);
+    if (!state.years[y] || !state.years[y][k]) { showToast('ไม่พบข้อมูลเดือนที่เลือก', 'error'); return false; }
+    if (y !== state.year){
+      if (!setActiveYear(y, true)) return false;      // skipRender: กันวาดหน้าเดือนล่าสุดก่อนแล้วค่อยกระโดด
+    }
+    state.selectedMonth = k;
+    state.selectedWeek = 0;                           // ★ v110: เปลี่ยนเดือน = รีเซ็ตสัปดาห์
+    state.monthPickedByUser = !!byUser;               // ★ v110: ผู้ใช้เลือกเอง → ไม่เด้งกลับเดือนล่าสุด
+    if (state.currentView === 'monthly') renderMonthly(); else renderCurrentView();
+    return true;
+  } catch(err){
+    console.error('เปลี่ยนเดือนไม่สำเร็จ:', err);
+    showToast('เปลี่ยนเดือนไม่สำเร็จ — ' + (err && err.message ? err.message : 'ไม่ทราบสาเหตุ'), 'error');
+    return false;
+  }
+}
+
+function stepMonth(dir){
+  const seq = allMonthSequence();
+  const i = seq.findIndex(x => x.y === state.year && x.k === state.selectedMonth);
+  const t = seq[i + dir];
+  if (i < 0 || !t) return;
+  goToMonth(t.y, t.k, true);
+}
+
 function renderMonthChips(){
+  const sel = document.getElementById('monthSelect');
+  if (!sel) return;
   const keys = getAvailableMonthKeys();
   if (!state.selectedMonth || !keys.includes(state.selectedMonth)) state.selectedMonth = preferredMonthKey();
-  const html = keys.map(k => {
+
+  // ── ดรอปดาวน์ (จัดกลุ่มตามไตรมาส เฉพาะไตรมาสที่มีข้อมูล) ──
+  const frag = document.createDocumentFragment();
+  const groups = {};
+  keys.forEach(k => {
     const m = state.data[k];
-    const active = k === state.selectedMonth ? 'active' : '';
-    return `<button data-month="${k}" class="month-chip ${active} text-sm px-4 py-2 rounded-full card font-medium">${THAI_MONTH_FULL[m.monthNum]} ${beYear(m.year)}</button>`;
-  }).join('');
-  document.getElementById('monthChips').innerHTML = html;
-  document.querySelectorAll('.month-chip').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      state.selectedMonth = btn.dataset.month;
-      state.selectedWeek = 0;            // ★ v110: เปลี่ยนเดือนต้องรีเซ็ตสัปดาห์ ไม่งั้นค้างสัปดาห์ที่ไม่มีในเดือนใหม่
-      state.monthPickedByUser = true;    // ★ v110: ผู้ใช้เลือกเอง → ไม่เด้งกลับเดือนล่าสุดอีก
-      renderMonthly();
-    });
+    if (!m) return;
+    const q = Math.min(3, Math.max(0, Math.floor((Number(m.monthNum) - 1) / 3)));
+    if (!groups[q]){ groups[q] = document.createElement('optgroup'); groups[q].label = QUARTER_LABEL[q]; frag.appendChild(groups[q]); }
+    const f = monthFillInfo(m);
+    const o = document.createElement('option');
+    o.value = k;
+    o.textContent = `${THAI_MONTH_FULL[m.monthNum] || k} ${beYear(m.year)}` + (f.full ? '' : ` · ${f.rec}/${f.total} วัน`);
+    if (k === state.selectedMonth) o.selected = true;
+    groups[q].appendChild(o);
   });
+  sel.innerHTML = '';
+  sel.appendChild(frag);
+  sel.disabled = keys.length === 0;
+  if (!keys.length){
+    const o = document.createElement('option'); o.textContent = 'ยังไม่มีข้อมูล'; sel.appendChild(o);
+  }
+
+  // ── ปุ่มก่อนหน้า/ถัดไป (ข้ามปีได้) ──
+  const seq = allMonthSequence();
+  const i = seq.findIndex(x => x.y === state.year && x.k === state.selectedMonth);
+  const prev = i > 0 ? seq[i - 1] : null, next = (i >= 0 && i < seq.length - 1) ? seq[i + 1] : null;
+  const label = x => x ? `${THAI_MONTH_FULL[state.years[x.y][x.k].monthNum]} ${ceToBe(x.y)}` : '';
+  const bp = document.getElementById('monthPrev'), bn = document.getElementById('monthNext');
+  if (bp){ bp.disabled = !prev; bp.title = prev ? 'ก่อนหน้า: ' + label(prev) : 'ไม่มีเดือนก่อนหน้า'; bp.setAttribute('aria-label', bp.title); }
+  if (bn){ bn.disabled = !next; bn.title = next ? 'ถัดไป: ' + label(next) : 'ไม่มีเดือนถัดไป'; bn.setAttribute('aria-label', bn.title); }
+
+  // ── ความครบของข้อมูล ──
+  const fillEl = document.getElementById('monthFill');
+  const m = state.selectedMonth ? state.data[state.selectedMonth] : null;
+  if (fillEl){
+    if (m){
+      const f = monthFillInfo(m);
+      fillEl.innerHTML =
+        `<div class="month-fill__txt"><span>บันทึกแล้ว <b>${f.rec}</b> / ${f.total} วัน</span>` +
+        (f.full ? `<span class="month-fill__badge month-fill__badge--full">✓ ครบเดือน</span>`
+                : `<span class="month-fill__badge month-fill__badge--part">● ยังไม่ครบ ${Math.round(f.pct * 100)}%</span>`) +
+        `</div><div class="month-fill__track"><div class="month-fill__bar" style="transform:scaleX(${f.pct.toFixed(4)})"></div></div>`;
+    } else {
+      fillEl.innerHTML = '';
+    }
+  }
+
+  // ── ปุ่ม "เดือนล่าสุด": แสดงเมื่อไม่ได้ดูเดือนล่าสุดของปีล่าสุด ──
+  const latest = seq.length ? seq[seq.length - 1] : null;
+  const pref = (latest && latest.y === state.year) ? preferredMonthKey() : null;
+  const target = latest ? { y: latest.y, k: (latest.y === state.year && pref) ? pref : latest.k } : null;
+  const bl = document.getElementById('monthLatest');
+  if (bl){
+    const atLatest = !target || (target.y === state.year && target.k === state.selectedMonth);
+    bl.hidden = atLatest;
+    if (target) bl.title = 'ไปที่ ' + label(target);
+    bl.dataset.y = target ? target.y : '';
+    bl.dataset.k = target ? target.k : '';
+  }
+
+  // ── ผูกอีเวนต์ครั้งเดียว ──
+  if (!sel.dataset.bound){
+    sel.dataset.bound = '1';
+    sel.addEventListener('change', () => { if (sel.value) goToMonth(state.year, sel.value, true); });
+    bp && bp.addEventListener('click', () => stepMonth(-1));
+    bn && bn.addEventListener('click', () => stepMonth(1));
+    bl && bl.addEventListener('click', () => { if (bl.dataset.k) goToMonth(Number(bl.dataset.y), bl.dataset.k, false); });
+  }
 }
 
 // v85: คืนรายการ "เลขสัปดาห์ที่มีอยู่จริง" ของเดือนนั้น — ใช้ตรวจก่อนออกรายงานรายสัปดาห์
@@ -7914,8 +8194,7 @@ function renderCompare(){
     const chip = (d) => {
       if (d === null || !isFinite(d)) return `<span style="color:var(--ink-soft);">—</span>`;
       const up = d >= 0;
-      return `<span style="color:${up ? 'var(--up)' : 'var(--down)'};font-weight:700;white-space:nowrap;">
-        ${up ? '▲' : '▼'} ${fmt(Math.abs(d).toFixed(1))}%</span>`;
+      return pctChipHtml(d);
     };
     return `<tr style="border-bottom:1px solid var(--line);">
       <td style="padding:.55rem .5rem;font-weight:600;color:${metricInk(k)};white-space:nowrap;">${esc(METRIC_COLOR[k].label)}</td>
@@ -7960,36 +8239,46 @@ function renderForecastCard(monthKey){
       ? { label:'ความเชื่อมั่นปานกลาง', color:'var(--warn-ink)', note:'ควรใช้ดูแนวโน้มคร่าวๆ เท่านั้น' }
       : { label:'ความเชื่อมั่นดี', color:'var(--up)', note:'ข้อมูลครอบคลุมเกินครึ่งเดือนแล้ว' };
 
-  const cards = METRIC_KEYS.map(k => {
+  // v123: ช่องละ 3 บรรทัดสั้น (ชื่อ · ยอดคาดการณ์ · มีแล้ว+คาดเพิ่ม) — ตัวเลขครบเท่าเดิม แต่สูงลงครึ่งหนึ่ง
+  const cells = METRIC_KEYS.map(k => {
     const b = f.breakdown[k];
-    return `<div class="rounded-xl p-3" style="background:var(--bg-elev);border:1px solid var(--line);">
-      <div class="text-xs font-medium mb-1" style="color:${metricInk(k)};">${esc(METRIC_COLOR[k].label)}</div>
-      <div class="font-display font-bold" style="font-size:1.15rem;">${fmt(f.projected[k])}
-        <span class="text-xs font-normal" style="color:var(--ink-soft);">${esc(METRIC_COLOR[k].unit)}</span></div>
-      <div class="text-xs mt-1" style="color:var(--ink-soft);">มีแล้ว ${fmt(b.already)} · คาดเพิ่ม ${fmt(b.add)}</div>
+    return `<div class="fc-cell" title="${esc(METRIC_COLOR[k].label)}: มีแล้ว ${fmt(b.already)} + คาดเพิ่ม ${fmt(b.add)} = ${fmt(f.projected[k])} ${esc(METRIC_COLOR[k].unit)}">
+      <div class="fc-cell__lbl" style="color:${metricInk(k)};">${esc(METRIC_COLOR[k].label)}</div>
+      <div class="fc-cell__val">${fmt(f.projected[k])}<small>${esc(METRIC_COLOR[k].unit)}</small></div>
+      <div class="fc-cell__sub"><span class="fc-have">มีแล้ว ${fmt(b.already)} · </span><span class="fc-add">+${fmt(b.add)}</span><span class="fc-add-lbl"> คาดเพิ่ม</span></div>
     </div>`;
   }).join('');
 
+  // จำสถานะเปิด/ปิด "วิธีคิด" ไว้ระหว่างการวาดใหม่ (ซิงค์ทุก 5 นาทีไม่ควรพับกลับเอง)
+  const howOpen = !!(el.querySelector('.fc-how') && el.querySelector('.fc-how').open);
+
   el.innerHTML = `
-    <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
-      <div>
-        <h3 class="font-display font-semibold flex items-center gap-2">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--gate-a1)" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/><path d="M17 7h4v4" /></svg>
-          คาดการณ์ยอดสิ้นเดือน · ${esc(f.monthName)} ${beYear(f.year)}
-        </h3>
-        <p class="text-xs mt-1" style="color:var(--ink-soft);">
-          มีข้อมูล ${f.daysDone}/${f.daysInM} วัน (${pct}%) · เหลือวันธรรมดา ${f.remWeekday} วัน · วันหยุด ${f.remWeekend} วัน
-        </p>
+    <div class="fc-head">
+      <h3 class="fc-title font-display">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gate-a1)" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/><path d="M17 7h4v4" /></svg>
+        คาดการณ์ยอดสิ้นเดือน · ${esc(f.monthName)} ${beYear(f.year)}
+      </h3>
+      <span class="fc-meta">มีข้อมูล <b>${f.daysDone}/${f.daysInM}</b> วัน (${pct}%) · เหลือวันธรรมดา <b>${f.remWeekday}</b> · วันหยุด <b>${f.remWeekend}</b> วัน</span>
+      <div class="fc-right">
+        <details class="fc-how"${howOpen ? ' open' : ''}>
+          <summary aria-label="วิธีคำนวณการคาดการณ์">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>วิธีคิด
+          </summary>
+        </details>
+        <span class="fc-badge" title="${esc(conf.note)}"
+              style="color:${conf.color};background:color-mix(in srgb, ${conf.color} 14%, transparent);
+                     border:1px solid color-mix(in srgb, ${conf.color} 32%, transparent);">${conf.label}</span>
       </div>
-      <span class="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0"
-            style="color:${conf.color};background:color-mix(in srgb, ${conf.color} 14%, transparent);
-                   border:1px solid color-mix(in srgb, ${conf.color} 32%, transparent);">${conf.label}</span>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">${cards}</div>
-    <p class="text-xs mt-3" style="color:var(--ink-soft);line-height:1.6;">
+    <div class="fc-grid">${cells}</div>
+    <div class="fc-how__body" ${howOpen ? '' : 'hidden'}>
       คำนวณโดยแยกค่าเฉลี่ย<b>วันธรรมดา</b>กับ<b>วันหยุด</b> แล้วคูณด้วยจำนวนวันแต่ละประเภทที่เหลือจริง
       (นับวันหยุดนักขัตฤกษ์ด้วย) — แม่นกว่าการเอาค่าเฉลี่ยรวมคูณจำนวนวัน · ${esc(conf.note)}
-    </p>`;
+      <br>ตัวเลขในช่อง = ยอดคาดการณ์ทั้งเดือน · บรรทัดล่าง = ยอดที่มีแล้ว + ยอดที่คาดว่าจะเพิ่ม
+    </div>`;
+  // <details> อยู่ในหัวการ์ด แต่เนื้อหาวางเต็มความกว้างใต้ตาราง → ผูกการเปิด/ปิดด้วย toggle
+  const how = el.querySelector('.fc-how'), body = el.querySelector('.fc-how__body');
+  if (how && body) how.addEventListener('toggle', () => { body.hidden = !how.open; });
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -8072,7 +8361,7 @@ function renderCompareYear(){
   const chip = (d) => {
     if (d === null || !isFinite(d)) return `<span style="color:var(--ink-soft);">—</span>`;
     const up = d >= 0;
-    return `<span style="color:${up?'var(--up)':'var(--down)'};font-weight:700;white-space:nowrap;">${up?'▲':'▼'} ${fmt(Math.abs(d).toFixed(1))}%</span>`;
+    return pctChipHtml(d);
   };
 
   const rows = METRIC_KEYS.map(k => `<tr style="border-bottom:1px solid var(--line);">
@@ -8231,7 +8520,7 @@ function renderCompareDay(){
   const chip = (d) => {
     if (d === null || !isFinite(d)) return `<span style="color:var(--ink-soft);">—</span>`;
     const up = d >= 0;
-    return `<span style="color:${up?'var(--up)':'var(--down)'};font-weight:700;white-space:nowrap;">${up?'▲':'▼'} ${fmt(Math.abs(d).toFixed(1))}%</span>`;
+    return pctChipHtml(d);
   };
 
   const rows = METRIC_KEYS.map(k => {
@@ -9361,12 +9650,14 @@ async function syncAllFromSheets(silent){
     try {
       const raw = await withRetry(() => fetchFromAppsScript(), 'Apps Script');
       // v121: ปฏิทินวันหยุดต้องเข้าก่อน normalize — ไม่งั้นวันหยุดใหม่ในชีตจะมีผลช้าไป 1 รอบ
-      const holidaysChanged = applyBackendHolidays(raw && raw.holidays);
+      // v122: สคริปต์รุ่นเก่า (ไม่มี holidays) → ล้างปฏิทินที่จำไว้ ไม่ให้ชุดเก่าค้างทับปฏิทินในตัวตลอดไป
+      const holidaysChanged = (raw && raw.holidays) ? applyBackendHolidays(raw.holidays) : clearBackendHolidays();
       const years = normalizeAppsScriptYears(raw);
       lastBackendVersion = (raw && typeof raw.version === 'string') ? raw.version.slice(0, 40) : null;   // v119
       changedYears = acceptYears(years);
       // v121: ปฏิทินวันหยุดเปลี่ยน (ตัวเลขเท่าเดิม ลายนิ้วมือจึงเท่าเดิม) แต่การจัดกลุ่มวันหยุดเปลี่ยน → ต้องวาดใหม่
       if (holidaysChanged && !changedYears) changedYears = 1;
+      notifyBackendWarnings(raw && raw.warnings);
       rememberDiscoveredYears(Object.keys(years).map(Number));   // v111
       lastDataIssues = Array.isArray(raw.dataIssues) ? raw.dataIssues : [];
       source = 'appsscript';
