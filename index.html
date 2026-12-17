@@ -1,6 +1,17 @@
 <!DOCTYPE html>
 <!--
   ระบบวิเคราะห์ยอดลูกค้า-ยอดรถยนต์ · เวอร์ชัน v113
+  v124 — จัดเลย์เอาต์ให้ลงตัวทุกขนาดจอ (ตรวจจริง 7 หน้า × 4 ขนาด: 1900 / 1280 / 820 / 390 px · แก้เฉพาะจุดที่มีปัญหา)
+  ■ แถว KPI (ภาพรวม/รายเดือน): เดิมเป็นแถบเลื่อนแนวนอน — จอ 1280 การ์ดที่ 5 ถูกตัด, แท็บเล็ตเห็น 4 ใบ, มือถือเห็น 2 ใบ
+     → เดสก์ท็อป 1 แถวเต็ม · แท็บเล็ต 3+2 · มือถือ 2 คอลัมน์ (ใบเดี่ยวเต็มแถว) · ตัวเลขย่อตามความกว้างการ์ด ไม่ล้นทุกขนาด
+  ■ การ์ดรายสัปดาห์: เดิม 4+1 → เดสก์ท็อปแถวเดียว · แท็บเล็ต/มือถือแถวสุดท้ายขยายเต็มไม่เหลือช่องว่าง · หัวข้อมือถือไม่บีบ 2 บรรทัด
+  ■ ตารางข้อมูลรายวัน + ตารางแก้ไขข้อมูล: เดิมกว้างเกินการ์ดบนโน้ตบุ๊ก (คอลัมน์กิจกรรมถูกตัด · ปุ่ม "ล้างวัน" หลุดขอบ)
+     → พอดีการ์ดตั้งแต่จอ 1024px (กิจกรรมย่อด้วย … ชี้ดูเต็ม) · ปุ่ม "ล้างวัน" เป็นปุ่มชัดเจน · มือถือยังเลื่อนแนวนอนตามเดิม
+  ■ รายงาน PDF/JPEG: แถบควบคุมเอกสารและข้อความท้ายหน้า สระ/วรรณยุกต์ถูกตัดครึ่ง (html2canvas) → แสดงครบ
+  ■ มือถือ: ปุ่มโหมดหน้า "ยอดสูงสุด" จาก 3 แถว → แถวเดียว · ปุ่มส่งออกรายงานจัดเป็นตาราง · คำอธิบายการ์ดวันธรรมดา/วันหยุดไม่ถูกตัด
+  ■ แท็บเล็ตจอสัมผัส: ปุ่มสูงอย่างน้อย 38px (เดิม 27px แตะยาก) · เพิ่มคลาส mb-2.5 ที่ขาดใน Tailwind
+  ทดสอบ: ตรวจเลย์เอาต์อัตโนมัติ 28 หน้าจอ · ข้อความ/ตัวเลขทั้ง 17 หน้าตรงกับ v123 ทุกตัวอักษร · v122 28/28 · v121 20/20 · ลูกเล่น 19/19
+
   v123 — การ์ด "คาดการณ์ยอดสิ้นเดือน" แบบกะทัดรัด (สูงลด ~60%)
   ■ หัวการ์ดบรรทัดเดียว (ชื่อ · จำนวนวัน · วันที่เหลือ · ความเชื่อมั่น) · 6 ตัวชี้วัดแถวเดียว
      เดิมคลาส lg:grid-cols-6 ไม่มีใน Tailwind ที่คอมไพล์ไว้ → ตกเป็น 3×2 · ตอนนี้ใช้ CSS ของตัวเอง
@@ -3000,6 +3011,7 @@ html:not(.dark) .bgfx-star{filter:saturate(1.3);}
 .bgfx-toggle[aria-pressed="true"] .bgfx-toggle__track::after{transform:translateX(15px);}
 #reportCanvas{position:fixed; left:-20000px; top:0;}
 .month-chip{transition:all .2s ease;}
+
 /* ═══ v122: แถบเลือกเดือน ═══ */
 .month-bar{display:flex;align-items:center;justify-content:space-between;gap:.75rem 1.25rem;flex-wrap:wrap;padding:.7rem .85rem;}
 .month-bar__nav{display:flex;align-items:center;gap:.5rem;min-width:0;}
@@ -3653,6 +3665,97 @@ body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ท�
   .kpi-card.mfx-tilt:hover{transform:translateY(-2px);}
 }
 @media print{ #mfxProgress, #mfxTop, .mfx-glider::after, .hero-card::before, .kpi-card::after, .hero-card::after{display:none !important;} }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   v124 — จัดเลย์เอาต์ให้ลงตัวทุกขนาดจอ (ตรวจจริง 7 หน้า × 4 ขนาด: 1900 / 1280 / 820 / 390 px)
+   แก้เฉพาะจุดที่พบปัญหา — ส่วนที่ดีอยู่แล้วไม่แตะ
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ① แถว KPI (ภาพรวม + รายเดือน) — เดิมเป็นแถบเลื่อนแนวนอน (การ์ดละ ≥190px)
+      จอ 1280: การ์ดที่ 5 ถูกตัดครึ่ง · แท็บเล็ต: เห็น 4 ใบ · มือถือ: เห็น 2 ใบ ที่เหลือซ่อนอยู่
+      ใหม่: เดสก์ท็อปทุกใบในแถวเดียวกว้างเท่ากัน · แท็บเล็ต 3+2 · มือถือ 2 คอลัมน์ (ใบสุดท้ายเต็มแถว) */
+.kpi-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px;overflow:visible;padding-bottom:0;}
+.kpi-row > *{min-width:0 !important;}
+.kpi-row .kpi-card{container-type:inline-size;}
+/* ตัวเลขย่อตามความกว้างการ์ดจริง (ไม่ใช่ความกว้างจอ) → ไม่ล้นไม่ว่าการ์ดจะกี่ใบ */
+#overviewKPIs .kpi-card p.font-display, #monthlyKPIs .kpi-card p.font-display{font-size:clamp(1.2rem, 16.5cqi, 1.9rem) !important;line-height:1.15;}
+#overviewKPIs .kpi-card p.font-display span, #monthlyKPIs .kpi-card p.font-display span{font-size:max(.7rem, .42em);}
+@media (max-width:1180px){
+  .kpi-row{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;}
+  .kpi-row > *{grid-column:span 2;}
+  .kpi-row > :nth-last-child(2):nth-child(3n+1), .kpi-row > :last-child:nth-child(3n+2){grid-column:span 3;}   /* 5 ใบ → 3 + 2 */
+  .kpi-row:has(> :nth-child(4):last-child) > *{grid-column:span 3;}                                             /* 4 ใบ → 2 + 2 */
+  #overviewKPIs{grid-template-columns:repeat(6,minmax(0,1fr)) !important;}
+}
+@media (max-width:640px){
+  .kpi-row{gap:10px;}
+  .kpi-row > *, .kpi-row > :nth-last-child(2):nth-child(3n+1), .kpi-row > :last-child:nth-child(3n+2),
+  .kpi-row:has(> :nth-child(4):last-child) > *{grid-column:span 3;}
+  .kpi-row > :last-child:nth-child(odd){grid-column:1 / -1;}                                                   /* ใบเดี่ยวท้ายแถว → เต็มกว้าง */
+}
+
+/* ② การ์ดสรุปรายสัปดาห์ — เดิม 4 + 1 (สัปดาห์สุดท้ายอยู่เดี่ยวบรรทัดใหม่) → ทุกสัปดาห์ในแถวเดียวบนจอกว้าง */
+@media (min-width:1181px){
+  #weeklyCards{grid-template-columns:none !important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);}
+}
+@media (min-width:641px) and (max-width:1180px){
+  /* 6 คอลัมน์ย่อย: การ์ดละ 2 → 3 ใบ/แถว · แถวสุดท้ายที่เหลือ 2 ใบ ขยายเป็นครึ่งๆ / 1 ใบ เต็มแถว (ไม่เหลือช่องว่าง) */
+  #weeklyCards{grid-template-columns:repeat(6,minmax(0,1fr)) !important;}
+  #weeklyCards > *{grid-column:span 2;}
+  #weeklyCards > :nth-last-child(2):nth-child(3n+1), #weeklyCards > :last-child:nth-child(3n+2){grid-column:span 3;}
+  #weeklyCards > :last-child:nth-child(3n+1){grid-column:1 / -1;}
+}
+@media (max-width:640px){
+  #weeklyCards > :last-child:nth-child(odd){grid-column:1 / -1;}
+  /* หัวข้อ + คำอธิบาย: เรียงบน-ล่าง (เดิมบีบกันจนหัวข้อขึ้น 2 บรรทัด) */
+  .wk-head{flex-direction:column;align-items:flex-start;gap:.15rem;}
+  /* การ์ด KPI ใบเดี่ยวเต็มแถว: ตัวเลขขนาดเท่าใบอื่น (ไม่ใหญ่โดดเพราะกว้างกว่า) */
+  #overviewKPIs .kpi-card p.font-display, #monthlyKPIs .kpi-card p.font-display{font-size:clamp(1.2rem, 16.5cqi, 1.5rem) !important;}
+}
+
+/* ③ ตารางข้อมูลรายวัน (หน้ารายเดือน) — เดิมกว้างกว่าการ์ด คอลัมน์กิจกรรมถูกตัดที่ขอบ ("The Old Roa")
+      จอ ≥1024: คอลัมน์กิจกรรมยืดเต็มพื้นที่ที่เหลือ ตัดด้วย "…" + ชี้เพื่อดูเต็ม · มือถือยังเลื่อนแนวนอนตามเดิม */
+@media (min-width:1024px){
+  #view-monthly .dash-table.roomy th, #view-monthly .dash-table.roomy td{padding:.55rem .55rem;}
+  #view-monthly .c-num{width:4.6rem} #view-monthly .c-date{width:5rem} #view-monthly .c-day{width:4rem} #view-monthly .c-type{width:4.8rem}
+  #view-monthly .c-note{min-width:0}
+  #view-monthly .dash-table{min-width:44rem;}   /* เดิม 52rem (กันบีบบนมือถือ) — บนจอ ≥1024 คอลัมน์กิจกรรมย่อได้แล้ว */
+  #view-monthly .dash-table td.grow{max-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+}
+
+/* ④ ตารางแก้ไขข้อมูล — เดิมกว้าง 1,037px ในพื้นที่ 958px → ปุ่ม "ล้างวัน" หลุดขอบขวา มองไม่เห็นบนโน้ตบุ๊ก */
+#editTable td{padding-right:.5rem !important;}
+#editTable td:has(> [data-field="note"]){width:99%;}
+#editTable [data-field="note"]{width:100%;min-width:7rem;}
+@media (min-width:1024px){
+  #editTable input.w-20{width:4.6rem;}   /* ตัวเลขสูงสุด 6 หลักพร้อมคอมมา (999,999) ยังพอดี */
+  #editTable input.w-24{width:5.2rem;}
+}
+#editTable [data-delrow]{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:30px;
+  padding:.25rem .6rem;border-radius:.5rem;border:1px solid color-mix(in srgb,var(--down) 35%,transparent);
+  background:color-mix(in srgb,var(--down) 7%,transparent);font-weight:600;}
+#editTable [data-delrow]:hover{background:color-mix(in srgb,var(--down) 14%,transparent);}
+
+/* ⑥ มือถือ: ปุ่มโหมดหน้า "ยอดสูงสุด" — เดิมเรียง 3 แถวเต็มกว้าง (กฎเก่าสมัยป้ายยาว) → แถวเดียว 3 ช่อง ข้อความตัดบรรทัดได้ */
+@media (max-width:640px){
+  #view-peaks .seg--wide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex-direction:row;}
+  #view-peaks .seg--wide .seg__btn{white-space:normal;line-height:1.25;padding:.5rem .3rem;text-align:center;}
+  #peakExportBtn{margin-left:auto;}
+  /* ⑦ ปุ่มส่งออกรายงาน: PDF เต็มแถว · JPEG/PNG คู่กัน · อัปเดตตัวอย่างเต็มแถว (เดิมชิดซ้ายกว้างไม่เท่ากัน) */
+  #view-report div:has(> #exportPdfBtn){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;}
+  #exportPdfBtn, #refreshPreviewBtn, #view-report div:has(> #exportPdfBtn) > p{grid-column:1 / -1;}
+  #exportPdfBtn, #exportJpegBtn, #exportPngBtn, #refreshPreviewBtn{justify-content:center;padding-left:.6rem;padding-right:.6rem;}
+  #exportJpegBtn, #exportPngBtn{font-size:.85rem;line-height:1.25;text-align:center;}
+}
+
+/* ⑧ การ์ดย่อย "วันธรรมดา เทียบ วันหยุด": จอ ≤1023 คำอธิบายถูกตัด "…" (จำนวนวันนักขัตฤกษ์หาย) → ตัดบรรทัดได้ */
+@media (max-width:1023px){ .mini-card__s{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;line-height:1.4;} }
+/* ⑨ คลาส mb-2.5 ไม่มีใน Tailwind ที่คอมไพล์ไว้ (ระยะห่างหน้า "ค้นหางานกิจกรรม" หาย) */
+.mb-2\.5{margin-bottom:.625rem;}
+
+/* ⑤ แท็บเล็ต/จอสัมผัส: ปุ่มสลับโหมดสูง 27px แตะยาก → สูงอย่างน้อย 38px (มือถือมีกฎ 40px อยู่แล้ว) */
+@media (pointer:coarse) and (min-width:641px){ main button, main select{min-height:38px;} }
 
 </style>
 <script>
@@ -4410,7 +4513,7 @@ body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ท�
 
       <!-- การ์ดสรุปรายสัปดาห์ (แสดงเฉพาะเมื่อดู "ทั้งเดือน") -->
       <div id="weeklySummaryWrap" class="mb-6">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center justify-between mb-3 wk-head">
           <h3 class="font-display font-semibold">สรุปแยกรายสัปดาห์</h3>
           <span class="text-xs" style="color:var(--ink-soft);">แบ่งตามสัปดาห์ที่ระบุในชีตข้อมูล (หรือสัปดาห์ปฏิทินเมื่อไม่มีระบุ)</span>
         </div>
@@ -4867,11 +4970,11 @@ body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ท�
           </button>
           <button id="exportJpegBtn" class="px-5 py-3 rounded-xl font-medium text-white flex items-center gap-2" style="background:linear-gradient(135deg,#F59E0B,#EA580C);box-shadow:0 8px 20px -10px rgba(234,88,12,.6);">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
-            ส่งออก JPEG (แยกหน้า)
+            <span>ส่งออก JPEG <span style="white-space:nowrap;">(แยกหน้า)</span></span>
           </button>
           <button id="exportPngBtn" class="px-5 py-3 rounded-xl font-medium text-white flex items-center gap-2" style="background:linear-gradient(135deg,#14B8A6,#0D9488);box-shadow:0 8px 20px -10px rgba(13,148,136,.6);">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
-            ส่งออก PNG (แยกหน้า)
+            <span>ส่งออก PNG <span style="white-space:nowrap;">(แยกหน้า)</span></span>
           </button>
           <button id="refreshPreviewBtn" class="px-4 py-3 rounded-xl font-medium card flex items-center gap-2 text-sm">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
@@ -7916,7 +8019,7 @@ function renderEditTable(){
       <td class="py-1.5 pr-3"><input type="text" maxlength="${NOTE_MAX}" class="edit-input text-sm rounded px-2 py-1 w-48" value="${esc(d.note||'')}" data-field="note" data-key="${key}" data-idx="${realIdx}"></td>
       <td class="py-1.5">${d._cleared
         ? '<span class="text-xs" title="ข้อมูลวันนี้จะถูกล้างเมื่อกด บันทึกลง Google Sheets" style="color:var(--down);font-weight:600;white-space:nowrap;">รอล้าง</span>'
-        : `<button class="text-red-500 hover:text-red-700 text-xs" data-delrow="${realIdx}" data-delkey="${key}" title="ล้างข้อมูลทั้งวันนี้ในชีต (ยืนยันก่อน · ย้อนได้)">ล้างวัน</button>`}</td>
+        : `<button type="button" class="text-red-500 hover:text-red-700 text-xs" data-delrow="${realIdx}" data-delkey="${key}" title="ล้างข้อมูลทั้งวันนี้ในชีต (ยืนยันก่อน · ย้อนได้)">ล้างวัน</button>`}</td>
     </tr>`;
   }).join('');
   document.getElementById('editTableBody').innerHTML = rows;
@@ -12504,8 +12607,10 @@ function rptMetaStrip(){
   if (!RPT_META || RPT_META.headerDone) return '';
   RPT_META.headerDone = true;
   const cell = (k, v, warn, grow) => `<div style="flex:${grow || 1} 1 0;min-width:0;padding:6px 11px;border-left:1px solid ${RPT.line};">
-      <p style="margin:0;font-size:9.5px;letter-spacing:.3px;color:${RPT.soft};white-space:nowrap;">${k}</p>
-      <p style="margin:1px 0 0;font-size:11.5px;font-weight:600;color:${warn ? '#A9401C' : RPT.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v}</p></div>`;
+      <p style="margin:0;font-size:9.5px;line-height:1.6;letter-spacing:.3px;color:${RPT.soft};white-space:nowrap;">${k}</p>
+      <p style="margin:0;font-size:11.5px;line-height:1.7;padding-bottom:1px;font-weight:600;color:${warn ? '#A9401C' : RPT.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v}</p></div>`;
+  // ★ v124: overflow:hidden ตัดสระ/วรรณยุกต์ไทยที่ล้นกล่องบรรทัดใน html2canvas (PDF/JPEG ครึ่งล่างตัวอักษรหาย)
+  //   → กำหนด line-height ให้กล่องสูงพอครอบสระบน-ล่าง
   return `<div style="display:flex;margin:10px 42px 0 39px;border:1px solid ${RPT.line};border-left:none;border-radius:6px;background:#FAFBFC;">
     ${cell('เลขที่รายงาน', esc(RPT_META.docNo), false, 1.45)}
     ${cell('ช่วงข้อมูล', esc(RPT_META.period))}
@@ -12568,7 +12673,7 @@ function rptFooter(pageNo, pageTotal, note, theme){
               border-top:1px solid ${RPT.line};margin-top:auto;">
     <span style="display:flex;align-items:center;gap:6px;min-width:0;">
       <span style="width:3px;height:11px;border-radius:2px;background:${t.accent};display:inline-block;flex-shrink:0;"></span>
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${note||'ระบบวิเคราะห์ข้อมูล ฝ่ายบริการทั่วไป · ศูนย์การค้า ซีคอน บางแค'}</span>
+      <span style="display:block;line-height:1.75;padding:1px 0;white-space:nowrap;">${note||'ระบบวิเคราะห์ข้อมูล ฝ่ายบริการทั่วไป · ศูนย์การค้า ซีคอน บางแค'}</span>
     </span>
     <span style="font-weight:600;flex-shrink:0;color:${RPT.ink};">${RPT_META ? `<span style="font-weight:500;color:${RPT.soft};margin-right:10px;">เลขที่ ${esc(RPT_META.docNo)}</span>` : ''}หน้า ${pageNo} / ${pageTotal}</span>
   </div>`;
