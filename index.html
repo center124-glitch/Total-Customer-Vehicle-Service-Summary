@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <!--
   ระบบวิเคราะห์ยอดลูกค้า-ยอดรถยนต์ · เวอร์ชัน v113
+  v125 — ซิงค์ข้อมูลใหม่ทั้งระบบ: เร็วขึ้นและตามการแก้ไขในชีตได้จริง · คู่กับ Code_45.gs (ต้อง Deploy)
+  ■ ต้นเหตุที่ช้า: หน้าเว็บถาม ?mode=version ทุก 60 วิ แต่สคริปต์ไม่มีโหมดนี้ → อ่านครบทุกแท็บทุกนาทีและไม่เคยรู้ว่าข้อมูลเปลี่ยน
+     + ทุกรอบโหลด ~1 MB แล้วแปลง/วาดหน้าใหม่แม้ไม่มีอะไรเปลี่ยน + หน่วง 3 วิก่อนเริ่ม
+  ■ ใหม่: รับเฉพาะปีที่เปลี่ยน (เทียบ hash) · ปีปัจจุบัน+ปีที่เปิดดูอ่านสดทุกรอบ · ปีอื่นตรวจหมุนเวียนรอบละ 1 ปี
+     · เปิดหน้าเว็บเห็นชุดล่าสุดที่เคยซิงค์ในเครื่องทันที · ตรวจทุก 30 วิ (เลือก 1/5 นาที หรือปิดได้) · กลับมาที่แท็บ/เน็ตกลับมา = ตรวจทันที
+     · แท็บถูกซ่อน = หยุด · ล้มเหลวติดกัน = เว้นห่างขึ้น · วาดหน้าจอเฉพาะเมื่อมีอะไรเปลี่ยน
+  ■ ถูกต้อง: คำตอบเก่าที่มาช้าไม่ทับของใหม่ · กำลังพิมพ์/แก้ค้างอยู่ไม่ถูกทับ · ซิงค์ทับงานค้างแล้วเน็ตหลุดไม่ค้างค่าที่ยังไม่บันทึก
+     · ซิงค์ล้มเหลวไม่เปลี่ยน "ข้อมูล ณ" ในรายงานเป็นเวลาที่ล้มเหลว · ขึ้นปีใหม่แสดงปีล่าสุดเอง
+  ■ หน้า "ตรวจสอบการเชื่อมต่อ" บอกเวลาตอบกลับจริงและรุ่นสคริปต์ที่ Deploy อยู่ · ใช้กับ Code_44.gs เดิมได้ (แต่ช้าเท่าเดิม)
+
   v124 — จัดเลย์เอาต์ให้ลงตัวทุกขนาดจอ (ตรวจจริง 7 หน้า × 4 ขนาด: 1900 / 1280 / 820 / 390 px · แก้เฉพาะจุดที่มีปัญหา)
   ■ แถว KPI (ภาพรวม/รายเดือน): เดิมเป็นแถบเลื่อนแนวนอน — จอ 1280 การ์ดที่ 5 ถูกตัด, แท็บเล็ตเห็น 4 ใบ, มือถือเห็น 2 ใบ
      → เดสก์ท็อป 1 แถวเต็ม · แท็บเล็ต 3+2 · มือถือ 2 คอลัมน์ (ใบเดี่ยวเต็มแถว) · ตัวเลขย่อตามความกว้างการ์ด ไม่ล้นทุกขนาด
@@ -2529,6 +2539,8 @@
   fallback(window.jspdf, 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
 })();
 </script>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -4065,9 +4077,10 @@ body.mfx-top-on #toastContainer{bottom:76px;}             /* toast ไม่ท�
         </button>
       </div>
       <select id="syncIntervalSelect" class="w-full text-xs px-2 py-1.5 rounded-lg card mb-1.5">
+        <option value="30" selected>อัปเดตสด (ทุก 30 วินาที)</option>
+        <option value="60">ทุก 1 นาที</option>
+        <option value="300">ทุก 5 นาที</option>
         <option value="0">ปิดการซิงค์อัตโนมัติ</option>
-        <option value="5" selected>ซิงค์ทุก 5 นาที</option>
-        <option value="10">ซิงค์ทุก 10 นาที</option>
       </select>
       <p id="syncLastText" class="text-[11px]" style="color:var(--ink-soft);">ยังไม่เคยซิงค์จาก Google Sheets</p>
       <button id="diagOpenBtn" type="button" class="w-full text-[11px] mt-2 px-2 py-1.5 rounded-lg flex items-center justify-center gap-1.5 font-medium" style="background:var(--bg-elev);border:1px solid var(--line);color:var(--ink-soft);">
@@ -5952,6 +5965,7 @@ function themeSwatchesHtml(){
 // ★ ตรรกะต้องตรงกับ parseYearSheetRows() และ Apps Script (Code_40.gs) เป๊ะ
 //   มิฉะนั้นตัวเลขจะกระโดดตอนซิงค์ข้อมูลสดมาทับข้อมูลที่ฝังไว้
 // ═══════════════════════════════════════════════════════════════
+const WEEKDAY_EN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function makeDayRecord(yearCE, monthNum, dayNum, vals, note){
   const dt = new Date(yearCE, monthNum - 1, dayNum);
   const iso = toLocalISO(dt);
@@ -5964,7 +5978,7 @@ function makeDayRecord(yearCE, monthNum, dayNum, vals, note){
   const firstOffset = (firstDay.getDay() + 6) % 7; // จันทร์=0 ... อาทิตย์=6
   return {
     date: iso,
-    weekday: dt.toLocaleDateString('en-US', { weekday:'long' }),
+    weekday: WEEKDAY_EN[dt.getDay()],   // v125: toLocaleDateString ทีละวัน ×4,900 วัน กินเวลาเกือบทั้งหมดของการแปลงข้อมูล
     section: (isWeekendByDate || holiday) ? 'weekend' : 'weekday',
     holiday: holiday || null,
     customer: vals[0], car: vals[1], moto: vals[2],
@@ -7972,16 +7986,7 @@ async function discardEdits(){
   const n = pendingEdits.size;
   // ★ v119: คืนค่าเดิมบนหน้าจอเองก่อน — เดิมอาศัยการซิงค์ดึงค่าจริงกลับมา
   //   ถ้าซิงค์ล้มเหลว (ออฟไลน์) หน้าจอยังแสดงค่าที่แก้ไว้ ทั้งที่ระบบบอกว่า "ยกเลิกแล้ว"
-  pendingEditsBefore.forEach((before, iso) => {
-    const row = findDailyByISO(iso);
-    if (!row) return;
-    Object.keys(before).forEach(k => { if (before[k] !== undefined) row[k] = before[k]; });
-    delete row._cleared;
-    recomputeTotalsForDate(iso);
-  });
-  pendingEdits.clear();
-  pendingEditsBefore.clear();
-  clearEditDraft();
+  revertPendingEdits();
   logAudit('discard', { days: n });
   renderEditDirtyBar();
   await syncAllFromSheets(true);
@@ -9269,16 +9274,18 @@ function jsonp(baseUrl, opts){
     const cbName = '__sbk_jsonp_' + Date.now() + '_' + _jsonpSeq;
     let script = document.createElement('script');
     let finished = false;
-    const cleanup = () => {
+    const cleanup = (late) => {
       if (finished) return; finished = true;
       clearTimeout(timer);
-      try { delete window[cbName]; } catch(e){ window[cbName] = undefined; }
+      // v125: หมดเวลาแล้วคำตอบอาจยังตามมา — ทิ้งฟังก์ชันเปล่าไว้รับ ไม่ให้เกิด ReferenceError
+      if (late) window[cbName] = () => { try { delete window[cbName]; } catch(e){} };
+      else { try { delete window[cbName]; } catch(e){ window[cbName] = undefined; } }
       if (script && script.parentNode) script.parentNode.removeChild(script);
       script = null;
     };
     const timer = setTimeout(() => {
       if (finished) return;
-      cleanup();
+      cleanup(true);
       const err = new Error(`หมดเวลาเชื่อมต่อ (${Math.round(ms/1000)} วิ) — ปลายทางไม่ตอบสนองหรือเครือข่ายถูกบล็อก`);
       err.code = 'timeout';   // v85: แยกจาก network เพื่อให้ระบบ retry วินิจฉัยได้ละเอียดขึ้น
       reject(err);
@@ -9311,11 +9318,11 @@ let appsScriptAvailable = false; // จะเป็น true เมื่อด�
 
 // ── ดึงข้อมูลจาก Apps Script Web App (Code_40.gs) ──
 // params: { mode:'peaks' } หรือ { years:'2025,2026' } ฯลฯ
-async function fetchFromAppsScript(params){
+async function fetchFromAppsScript(params, timeoutMs){
   let url = APPS_SCRIPT_URL;
   const qs = Object.keys(params||{}).map(k => encodeURIComponent(k)+'='+encodeURIComponent(params[k])).join('&');
   if (qs) url += (url.includes('?') ? '&' : '?') + qs;
-  const json = await jsonp(url, { callbackParam:'callback', timeout:15000 });
+  const json = await jsonp(url, { callbackParam:'callback', timeout: timeoutMs || 25000 });
   if (!json || json.ok === false) throw new Error((json && json.error) || 'Apps Script คืนค่าผิดรูปแบบ');
   return json;
 }
@@ -9431,9 +9438,11 @@ async function fetchYearSheetRows(yearCE){
 
 // ── ดึงทุกปีผ่าน gviz (ทางสำรองเมื่อ Apps Script ใช้ไม่ได้) ──
 // ยิงทีละปีแบบขนานเป็นชุด (batch) เพื่อไม่ให้เปิดแท็ก script พร้อมกัน 14 ตัวจนเบราว์เซอร์อืด
+const gvizMissing = {};
 async function fetchAllYearsViaGviz(yearsWanted){
   const years = {}, issues = [], failed = [];
-  const list = yearsWanted.slice();
+  // v125: ปีที่ไม่มีแท็บต้องลองถึง 9 ชื่อต่อปี — จำผล "ไม่พบแท็บ" ไว้ 30 นาที ไม่ไล่หาซ้ำทุกรอบ
+  const list = yearsWanted.filter(y => !(gvizMissing[y] && Date.now() - gvizMissing[y] < 1800000));
   const BATCH = 4;
   for (let i = 0; i < list.length; i += BATCH){
     const chunk = list.slice(i, i + BATCH);
@@ -9445,6 +9454,7 @@ async function fetchAllYearsViaGviz(yearsWanted){
         years[yearCE] = buildYearBundle(parsed.daily, yearCE);
         parsed.issues.forEach(it => issues.push(Object.assign({ sheetName, yearBE: ceToBe(yearCE) }, it)));
       } catch(err){
+        if (err && err.code === 'notfound') gvizMissing[yearCE] = Date.now();
         failed.push(yearCE);
       }
     }));
@@ -9621,7 +9631,7 @@ function formatAgoTh(ms){
 function renderSyncLogSummary(){
   const log = loadSyncLog();
   if (!log.length) {
-    return `<div class="p-3 rounded-xl text-xs" style="background:var(--bg-elev-2);color:var(--ink-soft);border:1px solid var(--line);">ยังไม่มีประวัติการซิงค์ที่บันทึกไว้ในเครื่องนี้ — ระบบจะเริ่มเก็บตั้งแต่การซิงค์ครั้งถัดไปเป็นต้นไป (ทุก 5 นาทีโดยอัตโนมัติ)</div>`;
+    return `<div class="p-3 rounded-xl text-xs" style="background:var(--bg-elev-2);color:var(--ink-soft);border:1px solid var(--line);">ยังไม่มีประวัติการซิงค์ที่บันทึกไว้ในเครื่องนี้ — ระบบจะเริ่มเก็บตั้งแต่การซิงค์ครั้งถัดไปเป็นต้นไป</div>`;
   }
   const okCount = log.filter(e=>e.ok).length;
   const rate = Math.round(okCount / log.length * 100);
@@ -9683,7 +9693,7 @@ let lastSyncError = null; // v85: สาเหตุที่ซิงค์ล�
 //   ถ้าเป็นปัญหาถาวร (ไฟล์ไม่ได้แชร์ · Apps Script เป็นโค้ดเวอร์ชันเก่า) ลองกี่ครั้งก็ได้ผลเดิม
 //   จึงข้ามไปใช้ช่องทางสำรองทันที ไม่เสียเวลาผู้ใช้เปล่าๆ
 const RETRYABLE = ['network', 'timeout'];
-async function withRetry(fn, label, maxTries){
+async function withRetry(fn, label, maxTries, quiet){
   const tries = maxTries || 3;
   let lastErr = null;
   for (let i = 1; i <= tries; i++){
@@ -9697,7 +9707,7 @@ async function withRetry(fn, label, maxTries){
       }
       const wait = 1500 * i;
       console.info(`${label}: ครั้งที่ ${i}/${tries} ไม่สำเร็จ (${err.message}) → ลองใหม่ใน ${wait/1000} วิ`);
-      setSyncStatus('syncing', `กำลังลองเชื่อมต่อใหม่ (${i+1}/${tries})...`);
+      if (!quiet) setSyncStatus('syncing', `กำลังลองเชื่อมต่อใหม่ (${i+1}/${tries})...`);
       await new Promise(r => setTimeout(r, wait));
     }
   }
@@ -9709,7 +9719,7 @@ function explainSyncError(asErr, gvErr){
   const a = (asErr && asErr.message) || '';
   const g = (gvErr && gvErr.message) || '';
   if (/ไม่มีฟิลด์ taxi|เวอร์ชันเก่า|ไม่มีฟิลด์ years/.test(a))
-    return 'Apps Script ยังเป็นโค้ดเวอร์ชันเก่า — เปิด Apps Script แล้ว Deploy โค้ด Code_40.gs เป็น New version';
+    return 'Apps Script ยังเป็นโค้ดเวอร์ชันเก่า — เปิด Apps Script แล้ว Deploy โค้ด Code_45.gs เป็น New version';
   if (/ไม่พบชีต/.test(g))
     return 'เชื่อมต่อ Google Sheets ได้ แต่ไม่พบแท็บรายปีที่ต้องการ — ตรวจว่าชื่อแท็บเป็นเลขปี เช่น "2026"';
   if (/หมดเวลา/.test(a) && /หมดเวลา/.test(g))
@@ -9719,106 +9729,368 @@ function explainSyncError(asErr, gvErr){
   return 'เชื่อมต่อทั้ง Apps Script และ Google Sheets ไม่สำเร็จ — ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วกดซิงค์ใหม่';
 }
 
-async function syncAllFromSheets(silent){
+// ═══════════════════════════════════════════════════════════════
+// v125 — ตัวซิงค์แบบ "รับเฉพาะส่วนที่เปลี่ยน" (คู่กับ Code_45.gs ?mode=sync)
+// ───────────────────────────────────────────────────────────────
+// ★ ทำไมของเดิมช้า (ตรวจจากโค้ดจริง)
+//   1) ทุก 60 วิ ถาม ?mode=version แต่สคริปต์ไม่มีโหมดนี้ → อ่านครบทุกแท็บทุกปีเปล่าๆ และไม่เคยรู้ว่าข้อมูลเปลี่ยน
+//   2) ทุกรอบโหลด ~1 MB (ทุกปี) แล้วแปลง+วาดหน้าจอใหม่ แม้ไม่มีอะไรเปลี่ยน
+//   3) เปิดหน้าเว็บ → รอ 3 วิ → รออ่านครบทุกปี จึงเห็นข้อมูลใหม่ · ถ้าเกิน 15 วิ ถือว่าล้มแล้วเริ่มใหม่ทั้งหมด
+// ★ ตอนนี้: แสดงชุดล่าสุดที่เก็บในเครื่องทันที → ขอเฉพาะปีที่เปลี่ยน → ปีเก่าตรวจตามหลัง
+// ★ SYNC.raw = ข้อมูลดิบจากชีตที่ยืนยันด้วย hash แล้ว · แยกจาก state (ที่ผู้ใช้แก้บนจอได้)
+//   จึงกู้หน้าจอให้ตรงกับชีตได้เสมอโดยไม่ต้องโหลดใหม่
+// ═══════════════════════════════════════════════════════════════
+const SYNC = {
+  hash: {}, time: {}, raw: {}, fp: {}, rejected: {},   // ต่อปี
+  holHash: '', legacy: false, firstDone: false,
+  fails: 0, lastTry: 0, lastFull: 0, fullRunning: false, gvizFull: 0,
+  ms: 0, serverMs: 0, snapshotAt: 0
+};
+const SNAP_PREFIX = 'sbk_snap1_';
+const SNAP_META = 'sbk_snap1_meta';
+
+/** ชุดรายปีจากสคริปต์ → bundle ของแอป (ใช้ตัวตรวจชุดเดียวกับช่องทางเดิมทุกข้อ) · null = ปีนี้ยังไม่มีข้อมูล */
+function fragToBundle(y, frag){
+  if (!frag || !Array.isArray(frag.r)) throw new Error(`ชุดข้อมูลปี ${y} ผิดรูปแบบ`);
+  if (!frag.r.length) return null;
+  const p2 = n => String(n).padStart(2, '0');
+  const daily = frag.r.map(r => {
+    if (!Array.isArray(r)) return null;
+    const o = { date: `${y}-${p2(Math.floor(r[0] / 100))}-${p2(r[0] % 100)}`, note: r[METRIC_KEYS.length + 1] || '' };
+    METRIC_KEYS.forEach((k, i) => { o[k] = r[i + 1]; });
+    return o;
+  });
+  return normalizeAppsScriptYears({ years: { [y]: { months: { 1: { daily } } } } })[y] || null;
+}
+
+/** สร้างปีใหม่จากข้อมูลเดิมที่มี (ใช้เมื่อปฏิทินวันหยุดเปลี่ยน หรือหน้าจอไม่ตรงกับชีต) */
+function rebuildYear(y){
+  let b = SYNC.raw[y] ? fragToBundle(y, SYNC.raw[y]) : null;
+  if (!b && !SYNC.raw[y] && state.years[y]){
+    const days = Object.values(state.years[y]).flatMap(m => m.daily).map(d =>
+      makeDayRecord(Number(y), +d.date.slice(5, 7), +d.date.slice(8, 10), METRIC_KEYS.map(k => d[k]), d.note));
+    if (days.length) b = buildYearBundle(days, Number(y));
+  }
+  if (!b) return;
+  state.years[y] = b;
+  if (SYNC.raw[y]) SYNC.fp[y] = yearFingerprint(b);
+}
+
+/** รับชุดรายปีเข้าคลัง — คืนรายชื่อปีที่ข้อมูลเปลี่ยนจริง */
+function applyFragments(frags, persist){
+  const incoming = {}, changed = [];
+  Object.keys(frags).forEach(yStr => {
+    const y = Number(yStr), f = frags[yStr];
+    if (!(y >= 1990 && y <= 2200) || !f || !f.h) return;
+    if (SYNC.time[y] && Number(f.t) < SYNC.time[y]) return;      // คำตอบเก่าที่มาถึงทีหลัง — ห้ามทับของใหม่
+    const b = fragToBundle(y, f);
+    if (b) incoming[y] = b;
+    else { SYNC.raw[y] = f; SYNC.hash[y] = f.h; SYNC.time[y] = Number(f.t) || 0; }
+  });
+  const before = {};
+  Object.keys(incoming).forEach(y => { before[y] = state.years[y] ? yearFingerprint(state.years[y]) : ''; });
+  acceptYears(incoming);
+  const bad = new Set(acceptYears.rejected.map(r => r.y));
+  acceptYears.rejected = acceptYears.rejected.filter(r => SYNC.rejected[r.y] !== frags[r.y].h);   // แจ้งครั้งเดียวต่อชุดข้อมูล
+  Object.keys(incoming).map(Number).forEach(y => {
+    const f = frags[y];
+    SYNC.time[y] = Number(f.t) || 0;
+    if (bad.has(y)){ SYNC.rejected[y] = f.h; return; }
+    delete SYNC.rejected[y];
+    SYNC.raw[y] = f; SYNC.hash[y] = f.h;
+    SYNC.fp[y] = yearFingerprint(state.years[y]);
+    if (SYNC.fp[y] !== before[y]) changed.push(y);
+    if (persist) { try { localStorage.setItem(SNAP_PREFIX + y, JSON.stringify(f)); } catch(e){ /* พื้นที่เต็ม — ปีนี้โหลดใหม่ครั้งหน้า */ } }
+  });
+  return changed;
+}
+
+function saveSnapshotMeta(){
+  try { localStorage.setItem(SNAP_META, JSON.stringify({ id: SHEET_ID, at: Date.now(), hol: SYNC.holHash })); } catch(e){}
+}
+
+/** เปิดหน้าเว็บ: เอาชุดล่าสุดที่เคยซิงค์ไว้ในเครื่องขึ้นจอก่อน (ไม่ต้องรอเน็ต) */
+function restoreSyncSnapshot(){
+  try {
+    const meta = JSON.parse(localStorage.getItem(SNAP_META) || 'null');
+    if (!meta || meta.id !== SHEET_ID) return;
+    const frags = {};
+    for (let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      const m = /^sbk_snap1_(\d{4})$/.exec(k || '');
+      if (!m) continue;
+      try {
+        const f = JSON.parse(localStorage.getItem(k)), y = m[1];
+        if (!f || !Array.isArray(f.r) || !f.r.length || !f.h) continue;
+        // ไฟล์รุ่นใหม่อาจฝังข้อมูลที่ใหม่กว่าชุดในเครื่อง → ใช้ของที่ใหม่กว่า
+        const cur = state.years[y], last = cur ? Object.values(cur).flatMap(b => b.daily).reduce((a, d) => d.date > a ? d.date : a, '') : '';
+        const md = Math.max(...f.r.map(r => Number(r[0]) || 0));
+        if (last && last > `${y}-${String(Math.floor(md/100)).padStart(2,'0')}-${String(md%100).padStart(2,'0')}`) continue;
+        fragToBundle(Number(y), f);          // ผิดรูปแบบ → throw → ข้ามปีนี้
+        frags[y] = f;
+      } catch(e){ /* ชุดของปีนี้เสีย — ข้าม จะโหลดใหม่จากชีตเอง */ }
+    }
+    if (!Object.keys(frags).length) return;
+    applyFragments(frags, false);
+    acceptYears.rejected = [];
+    SYNC.rejected = {};
+    // hash ปฏิทินใช้ได้ต่อเมื่อปฏิทินที่จำไว้ยังอยู่ครบด้วย
+    if (Object.keys(BACKEND_HOLIDAYS.coverage).length) SYNC.holHash = String(meta.hol || '');
+    SYNC.snapshotAt = Number(meta.at) || 0;
+    advanceToNewestYear(DEFAULT_YEAR_CE);
+  } catch(e){ console.warn('อ่านชุดข้อมูลที่เก็บในเครื่องไม่ได้ — ใช้ข้อมูลที่ฝังไว้:', e); }
+}
+
+/** ขึ้นปีใหม่: ถ้ายังอยู่ที่ "ปีล่าสุดเดิม" และผู้ใช้ไม่ได้เลือกปี/เดือนเอง → เลื่อนไปปีล่าสุดที่เพิ่งมีข้อมูล */
+function advanceToNewestYear(prevNewest){
+  const ys = availableYears(), newest = ys[ys.length - 1];
+  if (!newest || newest <= prevNewest || state.year !== prevNewest || state.monthPickedByUser) return;
+  state.year = newest;
+  state.data = state.years[newest];
+  state.selectedMonth = null; state.selectedWeek = 0;
+}
+
+/** รับคำตอบ ?mode=sync ทั้งก้อน — คืน { changed:[ปี], holidays:bool } */
+function applySyncPayload(raw, force){
+  if (!raw.index || typeof raw.index !== 'object' || !raw.years) throw new Error('คำตอบซิงค์ผิดรูปแบบ');
+  // ปฏิทินวันหยุดต้องเข้าก่อน — การจัดกลุ่มวันธรรมดา/วันหยุดเกิดตอนสร้างระเบียนรายวัน
+  let hol = false;
+  if (raw.holidays){ hol = applyBackendHolidays(raw.holidays); SYNC.holHash = String(raw.holidayHash || ''); }
+  const changed = applyFragments(raw.years, true);
+  const sent = new Set(Object.keys(raw.years));
+  Object.keys(raw.index).forEach(y => {
+    const h = raw.index[y][0], t = Number(raw.index[y][1]) || 0;
+    if (h === SYNC.hash[y] && t > (SYNC.time[y] || 0)) SYNC.time[y] = t;
+  });
+  // ชีตเหมือนเดิมแต่ตัวเลขบนจอไม่ตรง (เช่นทิ้งการแก้ไขค้าง) → สร้างใหม่จากข้อมูลดิบ ไม่ต้องโหลดซ้ำ
+  Object.keys(state.years).forEach(y => {
+    const off = SYNC.raw[y] && SYNC.raw[y].r.length && SYNC.fp[y] !== yearFingerprint(state.years[y]);
+    if (off && !changed.includes(Number(y))) changed.push(Number(y));
+    if (off || ((hol || force) && !sent.has(y))) rebuildYear(y);
+  });
+  state.data = state.years[state.year] || state.data;
+  linkPrevYearTotals(state.years);
+  if (!raw.pending || !raw.pending.length) notifyBackendWarnings(raw.warnings);
+  lastBackendVersion = typeof raw.version === 'string' ? raw.version.slice(0, 40) : null;
+  lastDataIssues = Object.keys(SYNC.raw).flatMap(y => Array.isArray(SYNC.raw[y].i) ? SYNC.raw[y].i : []);
+  rememberDiscoveredYears(availableYears());
+  saveSnapshotMeta();
+  return { changed, holidays: hol };
+}
+
+function syncParams(scope, extra){
+  const ys = new Set([...Object.keys(SYNC.hash), ...Object.keys(SYNC.rejected)]);
+  return Object.assign({ mode: 'sync', scope, view: state.year, hol: SYNC.holHash,
+    have: [...ys].map(y => y + ':' + (SYNC.rejected[y] || SYNC.hash[y])).join(',') }, extra || {});
+}
+
+/** คืนค่าบนจอเป็นค่าก่อนแก้ (ใช้ทั้งตอนกดยกเลิก และตอนยืนยันให้ซิงค์ทับ) */
+function revertPendingEdits(){
+  pendingEditsBefore.forEach((before, iso) => {
+    const row = findDailyByISO(iso);
+    if (!row) return;
+    Object.keys(before).forEach(k => { if (before[k] !== undefined) row[k] = before[k]; });
+    delete row._cleared;
+    recomputeTotalsForDate(iso);
+  });
+  pendingEdits.clear();
+  pendingEditsBefore.clear();
+  clearEditDraft();
+}
+
+// ── กำลังพิมพ์อยู่หรือไม่: รอบอัตโนมัติต้องไม่วาดหน้าทับช่องที่ผู้ใช้กำลังกรอก ──
+let _lastTyped = 0;
+document.addEventListener('input', () => { _lastTyped = Date.now(); }, true);
+function userIsTyping(){
+  const el = document.activeElement;
+  if (!el || !el.matches || !el.matches('.view input:not([type=checkbox]), .view textarea, .view select')) return false;
+  return Date.now() - _lastTyped < 60000 || (el.closest('#editTableBody') && el.tagName === 'INPUT' && el.value !== el.defaultValue);
+}
+
+/** หลังข้อมูลเข้า: วาดหน้าจอ "เฉพาะเมื่อมีอะไรเปลี่ยน" (เดิมวาดใหม่ทุกรอบ) */
+function renderAfterSync(changed, prevNewest, connectionChanged){
+  if (changed){
+    if (!SYNC.firstDone) advanceToNewestYear(prevNewest);
+    refreshLatestSelections();
+    renderYearChips();
+    auditThaiHolidays();
+    runAnomalyScan(true);
+  }
+  if (changed || connectionChanged){
+    renderCurrentView();
+    if (typeof renderEditDirtyBar === 'function') renderEditDirtyBar();
+  }
+}
+
+function reportRejected(timeStr){
+  const rj = acceptYears.rejected || [];
+  if (rj.length){
+    const list = rj.map(r => `พ.ศ. ${ceToBe(r.y)} (ได้ ${r.candDays} จากเดิม ${r.curDays} วัน)`).join(', ');
+    showToast(`ไม่รับข้อมูลชุดใหม่บางปี เพราะจำนวนวันลดลงเกินครึ่ง (อาจอ่านชีตได้ไม่ครบ): ${list} — ใช้ข้อมูลเดิมแทน`, 'error');
+  }
+  if (rj.length || Object.keys(SYNC.rejected).length)
+    setSyncStatus('warn', `ซิงค์ ${timeStr} น. · ไม่รับข้อมูลบางปี (ลดลงผิดปกติ) — ใช้ข้อมูลเดิม`);
+}
+
+const beList = ys => ys.slice().sort((a,b)=>a-b).map(ceToBe).join(', ');
+const nowTimeTh = d => d.toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+
+/** ปีที่เหลือ: เติมแคชที่ยังไม่มี หรือ (loud) ตรวจสดครบทุกปี — ทำเบื้องหลัง ไม่ให้ผู้ใช้รอ */
+async function runFullSync(minT, loud){
+  if (SYNC.fullRunning) return;
+  SYNC.fullRunning = true;
+  const all = new Set();
+  let done = false;
+  try {
+    for (let i = 0; i < 6; i++){
+      const raw = await withRetry(() => fetchFromAppsScript(syncParams('all', minT ? { min: minT } : null), 60000), 'ตรวจข้อมูลทุกปี', 2, true);
+      if (Number(raw.proto) !== 2) return;
+      if (pendingEdits.size > 0) return;                 // เริ่มแก้ไขระหว่างรอ — ห้ามทับงานที่ค้าง
+      const prevNewest = availableYears().slice(-1)[0];
+      const res = applySyncPayload(raw);
+      res.changed.forEach(y => all.add(y));
+      renderAfterSync(res.changed.length > 0 || res.holidays, prevNewest, false);
+      reportRejected(nowTimeTh(new Date()));
+      if (!raw.pending || !raw.pending.length){ done = true; break; }
+    }
+    SYNC.lastFull = Date.now();
+    if (all.size) logSyncAttempt({ ts: Date.now(), ok:true, source:'appsscript', reason:`อัปเดตปี ${beList([...all])}`, updated: all.size });
+    if (loud && done) showToast(`ตรวจครบ ${Object.keys(SYNC.hash).filter(y => SYNC.raw[y] && SYNC.raw[y].r.length).length} ปีแล้ว — ` +
+      (all.size ? `อัปเดตปี ${beList([...all])}` : 'ตรงกับ Google Sheets ทุกปี'), 'success');
+  } catch(err){
+    console.info('ตรวจข้อมูลทุกปีไม่สำเร็จ (จะลองใหม่เอง):', err && err.message);
+    if (loud) showToast('ปีปัจจุบันเป็นข้อมูลล่าสุดแล้ว แต่ตรวจปีอื่นไม่สำเร็จ — ระบบจะลองใหม่เอง', 'warn');
+  } finally { SYNC.fullRunning = false; }
+}
+
+async function syncAllFromSheets(silent, opts){
+  const poll = !!(opts && opts.poll);
   if (syncInProgress){
-    // ★ v119: เดิม "ทิ้ง" คำขอที่มาระหว่างซิงค์อยู่ — ถ้าเพิ่งบันทึกข้อมูลขณะที่ซิงค์อัตโนมัติ
-    //   กำลังทำงาน รอบที่วิ่งอยู่อาจดึงข้อมูลก่อนบันทึกมา และหน้าจอค้างข้อมูลเก่าไปอีก 5 นาที
-    //   ตอนนี้จองไว้หนึ่งรอบ แล้วซิงค์ซ้ำทันทีที่รอบเดิมจบ (จองซ้ำกี่ครั้งก็รวมเป็นรอบเดียว)
+    if (poll) return;
+    // ★ v119: คำขอระหว่างซิงค์ → จองหนึ่งรอบ แล้วซิงค์ซ้ำทันทีที่รอบเดิมจบ
+    //   (รอบที่วิ่งอยู่อาจอ่านชีตก่อนที่ผู้ใช้จะบันทึกเสร็จ)
     syncQueued = true;
     if (!silent) syncQueuedLoud = true;
     return;
   }
-  // ★★ v96: กันข้อมูลสดเขียนทับงานที่ผู้ใช้แก้ค้างไว้แต่ยังไม่ได้บันทึก
-  //   เดิมรอบซิงค์อัตโนมัติ (ทุก 5 นาที) จะทับทันทีโดยไม่เตือน = งานที่แก้หายทั้งหมด
-  //   ระบบจึงข้ามรอบซิงค์อัตโนมัติไว้จนกว่าจะบันทึกหรือยกเลิกการแก้ไข
-  //   แต่ถ้าผู้ใช้กดซิงค์เอง (silent=false) ให้ถามยืนยันก่อน — เป็นการตัดสินใจของผู้ใช้เอง
-  if (typeof pendingEdits !== 'undefined' && pendingEdits.size > 0){
+  // ★★ v96: ไม่ให้ข้อมูลสดเขียนทับงานที่แก้ค้างไว้
+  if (pendingEdits.size > 0){
     if (silent){
-      console.info(`ข้ามรอบซิงค์อัตโนมัติ: มีการแก้ไขค้างอยู่ ${pendingEdits.size} วัน`);
       setSyncStatus('warn', `หยุดซิงค์ชั่วคราว · มีการแก้ไขค้าง ${pendingEdits.size} วัน`);
       return;
     }
     if (!confirm(`มีการแก้ไขค้างอยู่ ${pendingEdits.size} วันที่ยังไม่ได้บันทึกลง Google Sheets\n\n` +
                  `หากซิงค์ตอนนี้ ข้อมูลจากชีตจะเขียนทับและการแก้ไขจะหายไป\n\nต้องการซิงค์ต่อหรือไม่?`)) return;
-    pendingEdits.clear();
-    if (typeof renderEditDirtyBar === 'function') renderEditDirtyBar();
+    revertPendingEdits();          // v125: คืนค่าก่อนแก้ด้วย — เดิมถ้าซิงค์ล้ม หน้าจอค้างค่าที่ยังไม่ได้บันทึกโดยไม่มีป้ายเตือน
+    renderEditDirtyBar();
   }
+  if (poll && userIsTyping()) return;
+
   syncInProgress = true;
-  setSyncStatus('syncing', 'กำลังซิงค์ข้อมูล...');
-  let changedYears = 0, source = null, detail = '';
-  let asErr = null, gvErr = null;
+  SYNC.lastTry = Date.now();
+  if (!poll) setSyncStatus('syncing', SYNC.snapshotAt && !SYNC.firstDone
+    ? `แสดงข้อมูลที่ซิงค์ไว้ ${formatAgoTh(Date.now() - SYNC.snapshotAt)} · กำลังตรวจของใหม่...` : 'กำลังซิงค์ข้อมูล...');
+  const prevSource = lastSyncSource, prevNewest = availableYears().slice(-1)[0];
+  const t0 = performance.now();
+  let changed = [], holidays = false, source = null, detail = '', asErr = null, gvErr = null, follow = null;
+  // เริ่มแก้ไข/พิมพ์ระหว่างรอคำตอบ → ทิ้งคำตอบรอบนี้ (รอบถัดไปได้ข้อมูลเดิมแน่นอน เพราะยังไม่ได้อัปเดต hash)
+  const interrupted = () => {
+    if (pendingEdits.size > 0){ setSyncStatus('warn', `หยุดซิงค์ชั่วคราว · มีการแก้ไขค้าง ${pendingEdits.size} วัน`); return true; }
+    return poll && userIsTyping();
+  };
 
   try {
-    // ── ขั้นที่ 1: Apps Script (แหล่งหลัก) ──
+    // ── ขั้นที่ 1: Apps Script ──
     try {
-      const raw = await withRetry(() => fetchFromAppsScript(), 'Apps Script');
-      // v121: ปฏิทินวันหยุดต้องเข้าก่อน normalize — ไม่งั้นวันหยุดใหม่ในชีตจะมีผลช้าไป 1 รอบ
-      // v122: สคริปต์รุ่นเก่า (ไม่มี holidays) → ล้างปฏิทินที่จำไว้ ไม่ให้ชุดเก่าค้างทับปฏิทินในตัวตลอดไป
-      const holidaysChanged = (raw && raw.holidays) ? applyBackendHolidays(raw.holidays) : clearBackendHolidays();
-      const years = normalizeAppsScriptYears(raw);
-      lastBackendVersion = (raw && typeof raw.version === 'string') ? raw.version.slice(0, 40) : null;   // v119
-      changedYears = acceptYears(years);
-      // v121: ปฏิทินวันหยุดเปลี่ยน (ตัวเลขเท่าเดิม ลายนิ้วมือจึงเท่าเดิม) แต่การจัดกลุ่มวันหยุดเปลี่ยน → ต้องวาดใหม่
-      if (holidaysChanged && !changedYears) changedYears = 1;
-      notifyBackendWarnings(raw && raw.warnings);
-      rememberDiscoveredYears(Object.keys(years).map(Number));   // v111
-      lastDataIssues = Array.isArray(raw.dataIssues) ? raw.dataIssues : [];
+      const raw = await withRetry(() => fetchFromAppsScript(syncParams('hot')), 'Apps Script', poll ? 1 : 2, poll);
+      if (interrupted()) return;
+      if (Number(raw.proto) === 2){
+        SYNC.legacy = false;
+        const res = applySyncPayload(raw, !silent);
+        changed = res.changed; holidays = res.holidays;
+        SYNC.serverMs = Number(raw.serverMs) || 0;
+        const waiting = (raw.pending || []).length;
+        if (!silent) follow = () => runFullSync(Number(raw.serverTime) || Date.now(), true);
+        else if ((waiting || raw.needPrepare) && (!SYNC.lastFull || Date.now() - SYNC.lastFull > 300000)) follow = () => runFullSync(0, false);
+      } else {
+        // สคริปต์รุ่นก่อน Code_45 ไม่รู้จัก mode=sync → ตอบกลับมาครบทุกปีแบบเดิม ใช้ได้เหมือนเดิมแต่ช้า
+        SYNC.legacy = true; SYNC.hash = {}; SYNC.raw = {}; SYNC.time = {}; SYNC.rejected = {}; SYNC.holHash = '';
+        holidays = raw.holidays ? applyBackendHolidays(raw.holidays) : clearBackendHolidays();
+        const years = normalizeAppsScriptYears(raw);
+        const n = acceptYears(years);
+        if (n) changed = Object.keys(years).map(Number);
+        lastBackendVersion = typeof raw.version === 'string' ? raw.version.slice(0, 40) : null;
+        notifyBackendWarnings(raw.warnings);
+        rememberDiscoveredYears(Object.keys(years).map(Number));
+        lastDataIssues = Array.isArray(raw.dataIssues) ? raw.dataIssues : [];
+      }
       source = 'appsscript';
-      appsScriptAvailable = true; // เปิดการ poll เวอร์ชันข้อมูลทุก 60 วิ (ทำได้เฉพาะช่องทางนี้)
-      detail = `${Object.keys(years).length} ปี`;
+      appsScriptAvailable = true;
     } catch (e1) {
       asErr = e1;
       console.info('Apps Script ใช้ไม่ได้ → ใช้ช่องทางสำรอง gviz:', asErr && asErr.message);
-
-      // ── ขั้นที่ 2: gviz รายแท็บปี ──
+      // ── ขั้นที่ 2: gviz — ปีที่ดูอยู่และปีปัจจุบันก่อน ปีอื่นตามทีหลัง ──
       try {
-        const res = await withRetry(() => fetchAllYearsViaGviz(yearsToSync()), 'Google Sheets (gviz)', 2);
-        changedYears = acceptYears(res.years);
+        const first = [...new Set([state.year, new Date().getFullYear()])];
+        const res = await fetchAllYearsViaGviz(first);
+        if (interrupted()) return;
+        if (acceptYears(res.years)) changed = Object.keys(res.years).map(Number);
         lastDataIssues = res.issues;
         source = 'gviz';
-        detail = `${Object.keys(res.years).length} ปี` +
-                 (res.failed.length ? ` (อ่านไม่ได้/ยังไม่มีแท็บ ${res.failed.map(ceToBe).join(', ')})` : '');
+        if (!silent || Date.now() - SYNC.gvizFull > 300000){
+          follow = async () => {
+            const rest = await fetchAllYearsViaGviz(yearsToSync().filter(y => !first.includes(y)));
+            if (pendingEdits.size > 0) return;
+            SYNC.gvizFull = Date.now();
+            const n = acceptYears(rest.years);
+            lastDataIssues = lastDataIssues.concat(rest.issues);
+            renderAfterSync(n > 0, prevNewest, false);
+            reportRejected(nowTimeTh(new Date()));
+          };
+        }
       } catch (e2) {
         gvErr = e2;
-        console.info('โหมดออฟไลน์: เชื่อมต่อ Google Sheets ไม่ได้ — ใช้ข้อมูลที่ฝังไว้ในไฟล์ต่อ:', gvErr && gvErr.message);
-        source = null;
+        console.info('เชื่อมต่อ Google Sheets ไม่ได้ — ใช้ข้อมูลที่มีในเครื่องต่อ:', gvErr && gvErr.message);
       }
     }
 
-    lastSyncTime = new Date();
-    lastSyncSource = source;
-    const timeStr = lastSyncTime.toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
-
+    const when = new Date(), timeStr = nowTimeTh(when);
+    SYNC.ms = Math.round(performance.now() - t0);
     if (source === null){
-      // v85: บอก "สาเหตุที่น่าจะเป็น + สิ่งที่ต้องทำ" แทนข้อความกว้างๆ ที่ผู้ใช้แก้อะไรไม่ได้
       const why = explainSyncError(asErr, gvErr);
-      setSyncStatus('error', `ซิงค์ไม่สำเร็จ (${timeStr}) — ใช้ข้อมูลที่บันทึกไว้ในไฟล์`);
+      const firstFail = !lastSyncError;
+      SYNC.fails++;
+      setSyncStatus('error', lastSyncTime ? `ขาดการเชื่อมต่อ · ข้อมูล ณ ${nowTimeTh(lastSyncTime)} น. — กำลังลองใหม่เอง`
+        : SYNC.snapshotAt ? `ซิงค์ไม่สำเร็จ (${timeStr}) — ใช้ข้อมูลที่ซิงค์ไว้ ${formatAgoTh(Date.now() - SYNC.snapshotAt)}`
+        : `ซิงค์ไม่สำเร็จ (${timeStr}) — ใช้ข้อมูลที่บันทึกไว้ในไฟล์`);
       if (!silent) showToast(`ซิงค์ไม่สำเร็จ: ${why}`, 'error');
       lastSyncError = why;
-      logSyncAttempt({ ts: Date.now(), ok:false, source:null, reason: why, updated:0 });
-    } else {
-      lastSyncError = null;
-      const srcLabel = source === 'appsscript' ? 'Apps Script' : 'Google Sheets (สำรอง)';
-      setSyncStatus('ok', `ซิงค์ล่าสุด ${timeStr} น. · ${srcLabel} · ${detail}`);
-      if (!silent) showToast(`ซิงค์จาก ${srcLabel} สำเร็จ — ${detail}` +
-        (changedYears ? ` · อัปเดต ${changedYears} ปี` : ' · ข้อมูลตรงกับที่มีอยู่แล้ว'), 'success');
-      renderYearChips();
-      // ★★ v110: ต้องคำนวณ "เดือนล่าสุด" ใหม่ก่อนวาดหน้าจอ
-      //   ไม่งั้นข้อมูลเดือนใหม่เข้ามาแล้ว แต่หน้าจอยังค้างเดือนเก่า (ดูหมายเหตุที่ refreshLatestSelections)
-      if (changedYears > 0) refreshLatestSelections();
-      renderCurrentView();
-      if (changedYears > 0) auditThaiHolidays();
-      if (acceptYears.rejected && acceptYears.rejected.length){
-        // ★ v119: เดิมการไม่รับข้อมูลปีใดปีหนึ่งแจ้งแค่ในคอนโซล ผู้ใช้ไม่รู้ว่าปีนั้น "ไม่ได้อัปเดต"
-        const list = acceptYears.rejected.map(r => `พ.ศ. ${ceToBe(r.y)} (ได้ ${r.candDays} จากเดิม ${r.curDays} วัน)`).join(', ');
-        showToast(`ไม่รับข้อมูลชุดใหม่บางปี เพราะจำนวนวันลดลงเกินครึ่ง (อาจอ่านชีตได้ไม่ครบ): ${list} — ใช้ข้อมูลเดิมแทน`, 'error');
-        setSyncStatus('warn', `ซิงค์ ${timeStr} น. · ไม่รับข้อมูลบางปี (ลดลงผิดปกติ) — ใช้ข้อมูลเดิม`);
-      }
-      if (lastDataIssues.length && !silent){
-        showToast(`พบข้อมูลผิดปกติในไฟล์ต้นทาง ${lastDataIssues.length} รายการ — ดูรายละเอียดที่ "ตรวจสอบการเชื่อมต่อ"`, 'error');
-      }
-      logSyncAttempt({ ts: Date.now(), ok:true, source, reason:`${srcLabel} · ${detail}`, updated:changedYears });
+      if (!poll || firstFail) logSyncAttempt({ ts: Date.now(), ok:false, source:null, reason: why, updated:0 });
+      return;
     }
+    // ล้มเหลวไม่ลบเวลา/แหล่งข้อมูลเดิม — รายงานยังอ้าง "ข้อมูล ณ" เวลาที่ดึงได้จริงล่าสุด
+    lastSyncTime = when;
+    lastSyncSource = source;
+    SYNC.fails = 0;
+    const wasError = !!lastSyncError;
+    lastSyncError = null;
+    const srcLabel = source === 'appsscript' ? 'Apps Script' : 'Google Sheets (สำรอง)';
+    detail = `${availableYears().length} ปี`;
+    setSyncStatus('ok', `อัปเดต ${timeStr} น. · ${srcLabel} · ${detail} · ${(SYNC.ms / 1000).toFixed(1)} วิ` +
+      (SYNC.legacy ? ' · สคริปต์รุ่นเก่า (Deploy Code_45.gs เพื่อให้เร็วขึ้น)' : ''));
+    renderAfterSync(changed.length > 0 || holidays, prevNewest, prevSource !== source);
+    if (!silent) showToast(`ซิงค์สำเร็จใน ${(SYNC.ms / 1000).toFixed(1)} วิ` +
+      (changed.length ? ` · อัปเดตปี ${beList(changed)}` : SYNC.legacy || source === 'gviz' ? ' · ข้อมูลตรงกับที่มีอยู่แล้ว' : ' · ปีปัจจุบันตรงกับชีตแล้ว') +
+      (follow ? ' · กำลังตรวจปีอื่นต่อ' : ''), 'success');
+    else if (poll && changed.length) showToast(`มีข้อมูลใหม่จาก Google Sheets — อัปเดตปี ${beList(changed)} แล้ว`, 'info');
+    reportRejected(timeStr);
+    if (lastDataIssues.length && !silent){
+      showToast(`พบข้อมูลผิดปกติในไฟล์ต้นทาง ${lastDataIssues.length} รายการ — ดูรายละเอียดที่ "ตรวจสอบการเชื่อมต่อ"`, 'error');
+    }
+    // รอบอัตโนมัติที่ไม่มีอะไรเปลี่ยนไม่ต้องจด — ไม่งั้นประวัติ 30 รายการหมดใน 15 นาที
+    if (!poll || changed.length || wasError)
+      logSyncAttempt({ ts: Date.now(), ok:true, source, reason:`${srcLabel} · ${detail} · ${(SYNC.ms / 1000).toFixed(1)} วิ`, updated:changed.length });
+    SYNC.firstDone = true;
   } finally {
     syncInProgress = false;
     if (syncQueued){
@@ -9826,46 +10098,36 @@ async function syncAllFromSheets(silent){
       syncQueued = false; syncQueuedLoud = false;
       setTimeout(() => syncAllFromSheets(!loud), 0);
     }
+    if (follow) Promise.resolve().then(follow).catch(e => console.info('งานตามหลังซิงค์ไม่สำเร็จ:', e && e.message));
+    scheduleNextPoll();
   }
 }
 
-function startAutoSync(minutes){
-  stopAutoSync();
-  if (minutes > 0) {
-    syncTimer = setInterval(()=>syncAllFromSheets(true), minutes * 60 * 1000);
-  }
+// ═══ รอบอัตโนมัติ: ตั้งเวลารอบถัดไป "หลัง" รอบก่อนจบ (ไม่ซ้อนกัน) ═══
+//  • แท็บถูกซ่อน/ออฟไลน์ → หยุด · กลับมาเปิด/เน็ตกลับมา → ตรวจทันที
+//  • ล้มเหลวติดกัน → เว้นห่างขึ้นเรื่อยๆ สูงสุด 5 นาที · สคริปต์รุ่นเก่า → ไม่ถี่กว่า 5 นาที (ทุกรอบคืออ่านครบทุกปี)
+const SYNC_SEC_KEY = 'sbk_sync_sec';
+let syncEverySec = 30;
+function scheduleNextPoll(){
+  clearTimeout(syncTimer); syncTimer = null;
+  if (!(syncEverySec > 0) || document.hidden) return;
+  let sec = SYNC.legacy ? Math.max(300, syncEverySec) : syncEverySec;
+  if (SYNC.fails) sec = Math.min(300, Math.max(sec, 30 * Math.pow(2, SYNC.fails - 1)));
+  syncTimer = setTimeout(pollNow, sec * 1000 * (0.95 + Math.random() * 0.1));   // กระจายเล็กน้อย ไม่ให้ทุกจอยิงพร้อมกัน
 }
-function stopAutoSync(){
-  if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
+async function pollNow(){
+  try { await syncAllFromSheets(true, { poll: true }); }
+  finally { scheduleNextPoll(); }
 }
-
-// ═══ Near Real-time: ตรวจ "เวอร์ชันข้อมูล" แบบเบาๆ ทุก 60 วินาที ═══
-// Apps Script มี endpoint ?mode=version คืนเวลาแก้ไขล่าสุดของไฟล์ (payload เล็กจิ๋ว)
-// เมื่อพบว่าไฟล์ถูกแก้ → สั่ง sync เต็มทันที ทำให้เห็นข้อมูลใหม่ภายใน ~1 นาทีหลังแก้ชีต
-// โดยไม่เปลืองโควต้า/แบนด์วิดท์เท่าการดึงข้อมูลเต็มถี่ๆ
-let versionTimer = null;
-let lastKnownVersion = null;
-
-async function checkDataVersion(){
-  if (syncInProgress) return;
-  // ตรวจเวอร์ชันได้ก็ต่อเมื่อ Apps Script (JSONP) ใช้งานได้จริงเท่านั้น — ไม่งั้นจะ timeout ทุก 60 วิเปล่าๆ
-  // (gviz ไม่มี endpoint เวอร์ชัน จึงพึ่ง full sync ตามรอบแทน)
-  if (!appsScriptAvailable) return;
-  try {
-    const j = await jsonp(APPS_SCRIPT_URL + '?mode=version', { callbackParam:'callback', timeout:8000 });
-    if (!j || !j.version) return;
-    if (lastKnownVersion === null) { lastKnownVersion = j.version; return; } // รอบแรก: จำค่าไว้เฉยๆ
-    if (j.version !== lastKnownVersion) {
-      lastKnownVersion = j.version;
-      showToast('พบการแก้ไขข้อมูลใน Google Sheets — กำลังอัปเดตอัตโนมัติ...', 'info');
-      syncAllFromSheets(true);
-    }
-  } catch(e){ /* เงียบ — เดี๋ยวรอบ sync ปกติทำงานเอง */ }
+function wakeSync(){
+  if (document.hidden || !(syncEverySec > 0)) return;
+  if (Date.now() - SYNC.lastTry > (SYNC.legacy ? 60000 : 5000)) pollNow(); else scheduleNextPoll();
 }
-function startVersionPolling(){
-  if (versionTimer) clearInterval(versionTimer);
-  versionTimer = setInterval(checkDataVersion, 60 * 1000);
+function startAutoSync(sec){
+  syncEverySec = Math.max(0, Number(sec) || 0);
+  scheduleNextPoll();
 }
+function stopAutoSync(){ syncEverySec = 0; clearTimeout(syncTimer); syncTimer = null; }
 
 // ═══════════════════════════════════════════════════════════════
 // ตรวจสอบการเชื่อมต่อ (Connection Diagnostics)
@@ -9924,11 +10186,15 @@ async function runConnectionDiagnostics(){
   let asRow;
   const asTestUrl = APPS_SCRIPT_URL; // เปิดตรงในแท็บใหม่ได้เลย — ถ้าเห็น JSON แปลว่าสิทธิ์ถูกต้อง
   try {
-    const json = await jsonp(APPS_SCRIPT_URL, { callbackParam:'callback', timeout:7000 });
+    const tDiag = performance.now();
+    const json = await jsonp(APPS_SCRIPT_URL + '?mode=sync&scope=hot&view=' + state.year, { callbackParam:'callback', timeout:25000 });
+    const secs = ((performance.now() - tDiag) / 1000).toFixed(1);
     if (json && json.error) {
       asRow = diagRow('warn', 'Apps Script ตอบกลับแต่มีข้อผิดพลาด', 'ปลายทางตอบกลับ: ' + json.error, asTestUrl, 'เปิดลิงก์ Apps Script');
     } else {
-      asRow = diagRow('ok', 'Apps Script เชื่อมต่อสำเร็จ', 'ดึงข้อมูลจาก Web App ได้ปกติ', asTestUrl, 'เปิดลิงก์ Apps Script');
+      asRow = diagRow('ok', 'Apps Script เชื่อมต่อสำเร็จ', `ตอบกลับใน ${secs} วินาที` + (json && Number(json.proto) === 2
+        ? ` (อ่านชีต ${(Number(json.serverMs || 0) / 1000).toFixed(1)} วิ · ที่เหลือคือเครือข่ายและการเริ่มสคริปต์ของ Google) · ${json.version || ''}` : ''), asTestUrl, 'เปิดลิงก์ Apps Script');
+      if (json && Number(json.proto) !== 2) asRow += diagRow('warn', 'สคริปต์ที่ Deploy อยู่ยังเป็นรุ่นเก่า', `ปลายทางคือ ${(json && json.version) || 'ไม่ทราบรุ่น'} — ใช้งานได้ แต่ต้องอ่านครบทุกปีทุกครั้งจึงช้า · วางโค้ด Code_45.gs แล้ว Deploy → Manage deployments → Edit → New version`);
     }
   } catch (err) {
     asRow = diagRow('fail', 'Apps Script เชื่อมต่อไม่สำเร็จ',
@@ -10016,15 +10282,23 @@ function initSync(){
   document.getElementById('diagCloseBtn').addEventListener('click', closeDiagnostics);
   document.getElementById('diagRerunBtn').addEventListener('click', runConnectionDiagnostics);
   document.getElementById('diagModal').addEventListener('click', (e)=>{ if (e.target.id === 'diagModal') closeDiagnostics(); });
-  document.getElementById('syncIntervalSelect').addEventListener('change', (e)=>{
-    const minutes = parseInt(e.target.value, 10);
-    startAutoSync(minutes);
-    showToast(minutes > 0 ? `ตั้งค่าซิงค์อัตโนมัติทุก ${minutes} นาทีแล้ว` : 'ปิดการซิงค์อัตโนมัติแล้ว (ระบบตรวจการแก้ไขทุก 1 นาทียังทำงาน)', 'info');
+  const everySel = document.getElementById('syncIntervalSelect');
+  try {
+    const saved = localStorage.getItem(SYNC_SEC_KEY);
+    if (saved !== null && [...everySel.options].some(o => o.value === saved)) everySel.value = saved;
+  } catch(e){}
+  syncEverySec = parseInt(everySel.value, 10) || 0;
+  everySel.addEventListener('change', (e)=>{
+    const sec = parseInt(e.target.value, 10) || 0;
+    try { localStorage.setItem(SYNC_SEC_KEY, String(sec)); } catch(err){}
+    startAutoSync(sec);
+    showToast(sec > 0 ? `ตรวจข้อมูลใหม่อัตโนมัติทุก ${sec < 60 ? sec + ' วินาที' : (sec/60) + ' นาที'}` : 'ปิดการซิงค์อัตโนมัติแล้ว — กดปุ่มซิงค์เมื่อต้องการข้อมูลใหม่', 'info');
   });
-  // ซิงค์ครั้งแรกแบบเงียบๆ หลังหน่วง 3 วินาที เพื่อให้กราฟจากข้อมูลฝังตัวแสดงผลเสร็จก่อนเสมอ
-  setTimeout(()=>syncAllFromSheets(true), 3000);
-  startAutoSync(5);        // sync เต็มตามรอบ (กันพลาด)
-  startVersionPolling();   // ตรวจการแก้ไขแบบ near real-time ทุก 60 วิ
+  document.addEventListener('visibilitychange', ()=>{ if (document.hidden) clearTimeout(syncTimer); else wakeSync(); });
+  window.addEventListener('focus', wakeSync);
+  window.addEventListener('online', ()=>{ SYNC.fails = 0; SYNC.lastTry = 0; wakeSync(); });
+  // v125: ซิงค์ทันทีหลังวาดหน้าแรกเสร็จ (เดิมหน่วง 3 วินาที)
+  setTimeout(()=>syncAllFromSheets(true), 50);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -12160,6 +12434,7 @@ function init(){
       });
       return;
     }
+    restoreSyncSnapshot(); // v125: ชุดล่าสุดที่เคยซิงค์ในเครื่องนี้ขึ้นจอก่อน ไม่ต้องรอเน็ต
     renderYearChips(); // v81: แถบเลือกปี — ต้องเรนเดอร์ก่อนหน้าแรกเสมอ
     const keys = getAvailableMonthKeys();
     if (keys.length === 0){
@@ -12977,6 +13252,7 @@ function rptSourceLine(){
                 : 'ชุดข้อมูลสำรองที่บันทึกไว้ในไฟล์ระบบ';
   const when = lastSyncTime
     ? `ดึงข้อมูลล่าสุดเมื่อ ${lastSyncTime.toLocaleString('th-TH')} น.`
+    : SYNC.snapshotAt ? `ข้อมูลที่ซิงค์ไว้เมื่อ ${new Date(SYNC.snapshotAt).toLocaleString('th-TH')} น. (รอบนี้ยังไม่ได้เชื่อมต่อ)`
     : 'ยังไม่ได้เชื่อมต่อแหล่งข้อมูลออนไลน์ในรอบนี้';
   return `ไฟล์ต้นทาง: "สรุปยอดลูกค้าและรถยนต์ เข้าศูนย์ฯ รวมทุกปี" · ช่องทาง: ${srcName} · ${when}`;
 }
@@ -13492,7 +13768,7 @@ function buildOverviewReport(container, pageIds){
   const srcNote = lastSyncSource === 'appsscript' ? 'แหล่งข้อมูล: Apps Script (เชื่อมต่อไฟล์โดยตรง)'
                 : lastSyncSource === 'gviz' ? 'แหล่งข้อมูล: Google Sheets'
                 : 'แหล่งข้อมูล: ชุดข้อมูลในระบบ';
-  const syncNote = lastSyncTime ? `ข้อมูล ณ ${lastSyncTime.toLocaleString('th-TH')} น. · ${srcNote}` : srcNote;
+  const syncNote = (lastSyncTime || SYNC.snapshotAt) ? `ข้อมูล ณ ${new Date(lastSyncTime || SYNC.snapshotAt).toLocaleString('th-TH')} น. · ${srcNote}` : srcNote;
 
   // ===== หน้า 1: ภาพรวม + KPI + แนวโน้ม + บทวิเคราะห์ =====
   const p1 = makeReportPage('rptPage_ov1', RPT_THEME.overview);
@@ -13695,7 +13971,7 @@ function buildMonthlyReport(container, pageIds, monthKey){
   const weeks = computeWeeklyStats(monthKey);
   const yr = beYear(s.year);
   const period = `${THAI_MONTH_FULL[s.monthNum]} ${yr}`;
-  const srcNote = lastSyncTime ? `ข้อมูล ณ ${lastSyncTime.toLocaleString('th-TH')} น.` : 'ชุดข้อมูลในระบบ';
+  const srcNote = (lastSyncTime || SYNC.snapshotAt) ? `ข้อมูล ณ ${new Date(lastSyncTime || SYNC.snapshotAt).toLocaleString('th-TH')} น.` : 'ชุดข้อมูลในระบบ';
   const sorted = [...s.daily].sort((a,b)=>a.date.localeCompare(b.date));
 
   // เทียบกับเดือนก่อนหน้า (เดือนที่มีข้อมูลใกล้ที่สุด) — เทียบ "ค่าเฉลี่ยต่อวัน" เพื่อความแฟร์เมื่อจำนวนวันไม่เท่ากัน
@@ -13843,7 +14119,7 @@ function buildWeeklyReport(container, pageIds, monthKey, weekNo){
   const yr = beYear(m.year);
   const period = `สัปดาห์ที่ ${w.weekNo} · ${THAI_MONTH_FULL[m.monthNum]} ${yr}`;
   const rangeStr = `${formatThaiDate(w.startDate)} – ${formatThaiDate(w.endDate)}`;
-  const srcNote = lastSyncTime ? `ข้อมูล ณ ${lastSyncTime.toLocaleString('th-TH')} น.` : 'ชุดข้อมูลในระบบ';
+  const srcNote = (lastSyncTime || SYNC.snapshotAt) ? `ข้อมูล ณ ${new Date(lastSyncTime || SYNC.snapshotAt).toLocaleString('th-TH')} น.` : 'ชุดข้อมูลในระบบ';
   const days = [...w.days].sort((a,b)=>a.date.localeCompare(b.date));
 
   // สถิติภายในสัปดาห์
